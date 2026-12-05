@@ -87,9 +87,9 @@ async function main() {
   }
 
   const admin = await upsertUser({
-    email: "admin@litvibe.edu.vn",
+    email: "psaigon179@gmail.com",
     username: "admin",
-    fullName: "Nguyễn Quản Trị",
+    fullName: "Phạm Hoàng Phúc",
     role: "ADMIN",
     bio: "Quản trị hệ thống LitVibe, đảm bảo môi trường học tập văn học an toàn và truyền cảm hứng.",
     interests: "Công nghệ giáo dục, Đọc sách, Thư viện số",
@@ -99,9 +99,9 @@ async function main() {
   });
 
   const cohuong = await upsertUser({
-    email: "cohuong@litvibe.edu.vn",
-    username: "cohuong",
-    fullName: "Cô Trần Thu Hương",
+    email: "lethiviethanh203@gmail.com",
+    username: "VietHanh",
+    fullName: "Lê Thị Việt Hạnh",
     role: "TEACHER",
     bio: "Giáo viên Ngữ văn THCS · 12 năm đồng hành cùng những trang viết tuổi học trò.",
     interests: "Thơ Đường luật, Truyện ngắn hiện đại, Phương pháp viết sáng tạo",
