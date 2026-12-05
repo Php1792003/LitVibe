@@ -1,0 +1,158 @@
+import type { Metadata } from "next";
+import { UserPlus } from "lucide-react";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { ActionForm, FormFieldError } from "@/components/action-form";
+import { Avatar, Card, PageHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Field, Input, Select } from "@/components/ui/form";
+import { SubmitButton } from "@/components/ui/client";
+import { ROLE_LABELS, ROLES, type RoleKey } from "@/lib/constants";
+import { createUserAction, resetUserPasswordAction, updateUserAdminAction } from "@/actions/admin";
+
+export const metadata: Metadata = { title: "Quản lý Tài khoản" };
+
+export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string; role?: string }> }) {
+  const admin = await requireUser(["ADMIN"]);
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim();
+  const roleFilter = sp.role ?? "";
+
+  const [users, classes] = await Promise.all([
+    prisma.user.findMany({
+      where: {
+        ...(roleFilter ? { role: { key: roleFilter } } : {}),
+        ...(q ? { OR: [{ fullName: { contains: q } }, { username: { contains: q } }, { email: { contains: q } }] } : {}),
+      },
+      orderBy: [{ role: { key: "asc" } }, { fullName: "asc" }],
+      include: { role: true, class: true, profile: true },
+    }),
+    prisma.class.findMany({ orderBy: { name: "asc" } }),
+  ]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Quản trị · Phân quyền RBAC"
+        title="Quản lý tài khoản"
+        description="Tạo tài khoản mới, phân vai trò (Quản trị viên, Giáo viên, Học sinh), gán lớp học và khóa/mở tài khoản."
+      />
+
+      {/* Create New Account */}
+      <Card className="p-6">
+        <h2 className="text-lg font-semibold text-navy">Tạo tài khoản mới</h2>
+        <ActionForm action={createUserAction} resetOnSuccess className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <Field label="Họ và tên">
+            <Input name="fullName" placeholder="Nguyễn Văn B" required />
+            <FormFieldError name="fullName" />
+          </Field>
+          <Field label="Tên đăng nhập">
+            <Input name="username" placeholder="vanb" required />
+            <FormFieldError name="username" />
+          </Field>
+          <Field label="Email">
+            <Input name="email" type="email" placeholder="vanb@litvibe.edu.vn" required />
+            <FormFieldError name="email" />
+          </Field>
+          <Field label="Mật khẩu (≥8 ký tự)">
+            <Input name="password" type="password" placeholder="••••••••" required />
+            <FormFieldError name="password" />
+          </Field>
+          <Field label="Vai trò">
+            <Select name="roleKey" defaultValue="STUDENT">
+              {ROLES.map((r) => (
+                <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Lớp (nếu là HS)">
+            <Select name="classId" defaultValue={classes[0]?.id ?? ""}>
+              <option value="">Không gán lớp</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <div className="sm:col-span-2 lg:col-span-6">
+            <SubmitButton size="sm" pendingText="Đang tạo..."><UserPlus /> Tạo tài khoản</SubmitButton>
+          </div>
+        </ActionForm>
+      </Card>
+
+      {/* Filter Bar */}
+      <form method="get" className="flex flex-wrap gap-2">
+        <Input name="q" defaultValue={q} placeholder="Tìm theo tên, username, email..." className="max-w-xs" />
+        <Select name="role" defaultValue={roleFilter} className="w-44">
+          <option value="">Tất cả vai trò</option>
+          {ROLES.map((r) => (
+            <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+          ))}
+        </Select>
+        <SubmitButton variant="outline">Lọc</SubmitButton>
+      </form>
+
+      {/* Users Table */}
+      <Card className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line bg-paper text-xs uppercase text-muted">
+              <tr>
+                <th className="px-5 py-3">Người dùng</th>
+                <th className="px-4 py-3">Phân quyền, Lớp & Trạng thái</th>
+                <th className="px-4 py-3">Đặt lại mật khẩu</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {users.map((u) => {
+                const isSelf = u.id === admin.id;
+                return (
+                  <tr key={u.id}>
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={u.fullName} src={u.profile?.avatarUrl} color={u.profile?.avatarColor} size={34} />
+                        <div>
+                          <p className="font-semibold text-navy">
+                            {u.fullName} {isSelf && <Badge tone="orange">Bạn</Badge>}
+                          </p>
+                          <p className="text-xs text-muted">@{u.username} · {u.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <form action={updateUserAdminAction} className="flex flex-wrap items-center gap-2">
+                        <input type="hidden" name="userId" value={u.id} />
+                        <Select name="roleKey" defaultValue={u.role.key} disabled={isSelf} className="h-8 w-36 text-xs">
+                          {ROLES.map((r) => (
+                            <option key={r} value={r}>{ROLE_LABELS[r as RoleKey]}</option>
+                          ))}
+                        </Select>
+                        <Select name="classId" defaultValue={u.classId ?? ""} className="h-8 w-28 text-xs">
+                          <option value="">Không lớp</option>
+                          {classes.map((c) => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                        </Select>
+                        <Select name="status" defaultValue={u.status} disabled={isSelf} className="h-8 w-32 text-xs">
+                          <option value="ACTIVE">Đang hoạt động</option>
+                          <option value="LOCKED">Đã khóa</option>
+                        </Select>
+                        <SubmitButton size="sm" variant="outline">Lưu</SubmitButton>
+                      </form>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <ActionForm action={resetUserPasswordAction} resetOnSuccess className="flex items-center gap-1.5">
+                        <input type="hidden" name="userId" value={u.id} />
+                        <Input name="newPassword" type="password" placeholder="Mật khẩu mới..." className="h-8 w-36 text-xs" />
+                        <SubmitButton size="sm" variant="ghost">Đổi MK</SubmitButton>
+                      </ActionForm>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}

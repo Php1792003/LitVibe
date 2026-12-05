@@ -1,0 +1,512 @@
+// LitVibe – Prisma schema
+// Portable across SQLite (dev, zero-config) and PostgreSQL (production).
+// Enum-like fields are stored as String and validated in application code
+// (see src/lib/constants.ts) so the schema works unchanged on both providers.
+// Switch provider with: npm run db:use-postgres  /  npm run db:use-sqlite
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Identity & RBAC ─────────────────────────────
+
+model Role {
+  id          String  @id @default(cuid())
+  key         String  @unique // ADMIN | TEACHER | STUDENT
+  name        String
+  description String?
+  users       User[]
+}
+
+model Class {
+  id                String   @id @default(cuid())
+  name              String   @unique // 8A1, 8A2...
+  grade             Int      @default(8)
+  schoolYear        String
+  joinCode          String   @unique
+  homeroomTeacherId String?
+  homeroomTeacher   User?    @relation("ClassTeacher", fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
+  students          User[]         @relation("ClassStudents")
+  studyOutlines     StudyOutline[]
+  createdAt         DateTime       @default(now())
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  username     String    @unique
+  passwordHash String
+  fullName     String
+  roleId       String
+  role         Role      @relation(fields: [roleId], references: [id])
+  classId      String?
+  class        Class?    @relation("ClassStudents", fields: [classId], references: [id], onDelete: SetNull)
+  status       String    @default("ACTIVE") // ACTIVE | LOCKED
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  profile             AuthorProfile?
+  teachingClasses     Class[]             @relation("ClassTeacher")
+  materials           LearningMaterial[]
+  exercisesCreated    Exercise[]
+  exerciseAttempts    ExerciseAttempt[]
+  progress            StudentProgress[]
+  bookmarks           MaterialBookmark[]
+  ideas               Idea[]
+  challengesCreated   WritingChallenge[]
+  submissions         WritingSubmission[] @relation("SubmissionAuthor")
+  reviewedSubmissions WritingSubmission[] @relation("SubmissionReviewer")
+  publishedWorks      PublishedWork[]
+  likes               Like[]
+  comments            Comment[]
+  replies             CommentReply[]
+  notifications       Notification[]
+  achievements        UserAchievement[]
+  moderationLogs      ModerationLog[]
+  reports             Report[]            @relation("Reporter")
+  resolvedReports     Report[]            @relation("Resolver")
+  activities          Activity[]
+  outlinesAssigned    StudyOutline[]      @relation("OutlineAssignedTeacher")
+  outlinesCreated     StudyOutline[]      @relation("OutlineCreator")
+  prepSubmissions     PrepSubmission[]    @relation("PrepStudent")
+  prepReviewed        PrepSubmission[]    @relation("PrepReviewer")
+  prepPermissions     PrepPeerPermission[] @relation("PrepPeerPermUser")
+  prepGranted         PrepPeerPermission[] @relation("PrepPeerPermGranter")
+  prepPeerReviews     PrepPeerReview[]    @relation("PrepPeerReviewer")
+
+  @@index([roleId])
+  @@index([classId])
+}
+
+model AuthorProfile {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName       String
+  avatarUrl         String?
+  avatarColor       String   @default("#172D4C")
+  bio               String?
+  literaryInterests String? // comma-separated tags
+  favoriteAuthors   String?
+  motto             String?
+  isPublic          Boolean  @default(true)
+  updatedAt         DateTime @updatedAt
+}
+
+// ───────────────────────────── Learning library ─────────────────────────────
+
+model LearningCategory {
+  id          String             @id @default(cuid())
+  name        String
+  slug        String             @unique
+  kind        String             @default("TOPIC") // TOPIC | UNIT
+  description String?
+  order       Int                @default(0)
+  materials   LearningMaterial[]
+}
+
+model LearningMaterial {
+  id              String             @id @default(cuid())
+  title           String
+  slug            String             @unique
+  summary         String
+  content         String // markdown-lite
+  type            String // LESSON | VIDEO | LITERARY_WORK | REFERENCE | EXERCISE
+  genre           String?
+  workAuthor      String? // tác giả của tác phẩm (Nam Cao, Nguyễn Khuyến...)
+  categoryId      String
+  category        LearningCategory   @relation(fields: [categoryId], references: [id])
+  videoUrl        String?
+  fileKey         String?
+  fileName        String?
+  fileSize        Int?
+  durationMinutes Int?
+  status          String             @default("PUBLISHED") // DRAFT | PUBLISHED
+  searchText      String             @default("")
+  viewCount       Int                @default(0)
+  createdById     String
+  createdBy       User               @relation(fields: [createdById], references: [id])
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  exercises       Exercise[]
+  progress        StudentProgress[]
+  bookmarks       MaterialBookmark[]
+
+  @@index([categoryId])
+  @@index([type])
+  @@index([status])
+}
+
+model Exercise {
+  id          String            @id @default(cuid())
+  materialId  String?
+  material    LearningMaterial? @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  kind        String            @default("QUIZ") // QUIZ | ESSAY
+  questions   String            @default("[]") // JSON: [{question, options[], answer, explain}]
+  essayPrompt String?
+  createdById String
+  createdBy   User              @relation(fields: [createdById], references: [id])
+  createdAt   DateTime          @default(now())
+  attempts    ExerciseAttempt[]
+}
+
+model ExerciseAttempt {
+  id          String   @id @default(cuid())
+  exerciseId  String
+  exercise    Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers     String   @default("[]")
+  score       Float?
+  essayAnswer String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model StudentProgress {
+  id           String           @id @default(cuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  materialId   String
+  material     LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  status       String           @default("IN_PROGRESS") // IN_PROGRESS | COMPLETED
+  percent      Int              @default(0)
+  lastViewedAt DateTime         @default(now())
+  completedAt  DateTime?
+
+  @@unique([userId, materialId])
+}
+
+model MaterialBookmark {
+  id         String           @id @default(cuid())
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  materialId String
+  material   LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  kind       String // FAVORITE | SAVED
+  createdAt  DateTime         @default(now())
+
+  @@unique([userId, materialId, kind])
+}
+
+// ───────────────────────────── Discovery & ideas ─────────────────────────────
+
+model Idea {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  content   String
+  tags      String?
+  source    String   @default("MANUAL") // MANUAL | GENERATOR | AI | CHALLENGE
+  color     String   @default("cream")
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model WritingChallenge {
+  id          String              @id @default(cuid())
+  title       String
+  prompt      String
+  description String
+  genre       String?
+  startsAt    DateTime
+  endsAt      DateTime
+  isFeatured  Boolean             @default(false)
+  createdById String
+  createdBy   User                @relation(fields: [createdById], references: [id])
+  createdAt   DateTime            @default(now())
+  submissions WritingSubmission[]
+}
+
+// ───────────────────────────── Writing studio ─────────────────────────────
+
+model WritingSubmission {
+  id              String              @id @default(cuid())
+  authorId        String
+  author          User                @relation("SubmissionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  genre           String
+  topic           String?
+  content         String              @default("")
+  wordCount       Int                 @default(0)
+  status          String              @default("DRAFT") // DRAFT | PENDING | APPROVED | REVISION | REJECTED
+  teacherFeedback String?
+  reviewerId      String?
+  reviewer        User?               @relation("SubmissionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewedAt      DateTime?
+  submittedAt     DateTime?
+  challengeId     String?
+  challenge       WritingChallenge?   @relation(fields: [challengeId], references: [id], onDelete: SetNull)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  attachments     WritingAttachment[]
+  publishedWork   PublishedWork?
+
+  @@index([authorId])
+  @@index([status])
+}
+
+model WritingAttachment {
+  id           String            @id @default(cuid())
+  submissionId String
+  submission   WritingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  kind         String // IMAGE | VIDEO | AUDIO | DOCUMENT
+  fileName     String
+  storageKey   String            @unique
+  mimeType     String
+  size         Int
+  createdAt    DateTime          @default(now())
+}
+
+model Achievement {
+  id          String            @id @default(cuid())
+  key         String            @unique
+  name        String
+  description String
+  icon        String
+  color       String            @default("#F2A65A")
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  awardedAt     DateTime    @default(now())
+
+  @@unique([userId, achievementId])
+}
+
+// ───────────────────────────── Community forum ─────────────────────────────
+
+model PublishedWork {
+  id           String            @id @default(cuid())
+  submissionId String            @unique
+  submission   WritingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  authorId     String
+  author       User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title        String
+  excerpt      String
+  genre        String
+  searchText   String            @default("")
+  isFeatured   Boolean           @default(false)
+  status       String            @default("VISIBLE") // VISIBLE | HIDDEN
+  viewCount    Int               @default(0)
+  likeCount    Int               @default(0)
+  commentCount Int               @default(0)
+  shareCount   Int               @default(0)
+  publishedAt  DateTime          @default(now())
+  likes        Like[]
+  comments     Comment[]
+
+  @@index([status, publishedAt])
+  @@index([genre])
+}
+
+model Like {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workId    String
+  work      PublishedWork @relation(fields: [workId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@unique([userId, workId])
+}
+
+model Comment {
+  id        String         @id @default(cuid())
+  workId    String
+  work      PublishedWork  @relation(fields: [workId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  type      String         @default("GENERAL") // IMPRESSION | DETAIL | PERSPECTIVE | QUESTION | SUGGESTION | GENERAL
+  content   String
+  status    String         @default("VISIBLE") // VISIBLE | PENDING | HIDDEN
+  flagged   Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  replies   CommentReply[]
+
+  @@index([workId, status])
+}
+
+model CommentReply {
+  id        String   @id @default(cuid())
+  commentId String
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String
+  status    String   @default("VISIBLE") // VISIBLE | PENDING | HIDDEN
+  flagged   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([commentId])
+}
+
+model Report {
+  id           String   @id @default(cuid())
+  reporterId   String
+  reporter     User     @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType   String // WORK | COMMENT | REPLY
+  targetId     String
+  reason       String
+  details      String?
+  status       String   @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  resolvedById String?
+  resolvedBy   User?    @relation("Resolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  @@index([status])
+}
+
+// ───────────────────────────── System ─────────────────────────────
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // SUBMISSION_APPROVED | SUBMISSION_REVISION | SUBMISSION_REJECTED | NEW_COMMENT | NEW_REPLY | NEW_QUESTION | ACHIEVEMENT | NEW_SUBMISSION | SYSTEM
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}
+
+model ModerationLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  action     String
+  targetType String
+  targetId   String
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  link      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+// ───────────────────────────── Study Outlines & Guided Prep ─────────────────────────────
+
+model StudyOutline {
+  id                String           @id @default(cuid())
+  title             String
+  subject           String           @default("Ngữ văn 8")
+  lessonPeriod      String?          // VD: "Tiết 15 – Bài 2: Vẻ đẹp cổ điển"
+  description       String?
+  sourceFileKey     String?
+  sourceFileName    String?
+  rawText           String
+  questions         String           @default("[]") // JSON: PrepQuestion[]
+  classId           String
+  class             Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  assignedTeacherId String
+  assignedTeacher   User             @relation("OutlineAssignedTeacher", fields: [assignedTeacherId], references: [id])
+  createdById       String
+  createdBy         User             @relation("OutlineCreator", fields: [createdById], references: [id])
+  dueDate           DateTime?
+  status            String           @default("OPEN") // OPEN | CLOSED
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  submissions       PrepSubmission[]
+
+  @@index([classId])
+  @@index([assignedTeacherId])
+}
+
+model PrepSubmission {
+  id               String               @id @default(cuid())
+  outlineId        String
+  outline          StudyOutline         @relation(fields: [outlineId], references: [id], onDelete: Cascade)
+  studentId        String
+  student          User                 @relation("PrepStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  answers          String               @default("{}") // JSON: Record<questionId, string>
+  status           String               @default("DRAFT") // DRAFT | SUBMITTED | REVIEWED
+  visibility       String               @default("PRIVATE") // PRIVATE | CLASS_SHARED
+  allowClassReview Boolean              @default(false)
+  teacherFeedback  String?
+  teacherRating    String?
+  questionNotes    String               @default("{}") // JSON: Record<questionId, string>
+  reviewedById     String?
+  reviewedBy       User?                @relation("PrepReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  submittedAt      DateTime?
+  reviewedAt       DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  peerPermissions  PrepPeerPermission[]
+  peerReviews      PrepPeerReview[]
+
+  @@unique([outlineId, studentId])
+  @@index([studentId])
+  @@index([outlineId, visibility])
+}
+
+model PrepPeerPermission {
+  id           String         @id @default(cuid())
+  submissionId String
+  submission   PrepSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewerId   String
+  reviewer     User           @relation("PrepPeerPermUser", fields: [reviewerId], references: [id], onDelete: Cascade)
+  grantedById  String
+  grantedBy    User           @relation("PrepPeerPermGranter", fields: [grantedById], references: [id], onDelete: Cascade)
+  canReview    Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+
+  @@unique([submissionId, reviewerId])
+  @@index([reviewerId])
+}
+
+model PrepPeerReview {
+  id           String         @id @default(cuid())
+  submissionId String
+  submission   PrepSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewerId   String
+  reviewer     User           @relation("PrepPeerReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
+  rating       Int            @default(5)
+  strength     String?
+  suggestion   String?
+  comment      String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([submissionId, reviewerId])
+  @@index([submissionId])
+}
