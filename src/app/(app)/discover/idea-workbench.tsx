@@ -34,6 +34,7 @@ export function IdeaWorkbench({
 }) {
   const router = useRouter();
   const [topic, setTopic] = useState("");
+  const [topicError, setTopicError] = useState("");
   const [genre, setGenre] = useState<string>("TAN_VAN");
   const [mood, setMood] = useState("");
   const [spark, setSpark] = useState<IdeaSparkResult | null>(null);
@@ -47,9 +48,11 @@ export function IdeaWorkbench({
     const t = (override?.topic ?? topic).trim();
     const g = override?.genre ?? genre;
     if (t.length < 2) {
-      toast.error("Hãy nhập một chủ đề hoặc từ khóa (ví dụ: mùa thu, tình bạn, đọc sách...)");
+      setTopicError("Nhập chủ đề hoặc từ khóa tối thiểu 2 ký tự (VD: mùa thu, tình bạn, đọc sách...).");
+      toast.error("Hãy nhập một chủ đề hoặc từ khóa tối thiểu 2 ký tự.");
       return;
     }
+    setTopicError("");
     startSpark(async () => {
       const res = await sparkIdeaAction({ topic: t, genre: g, mood });
       if (!res.ok || !res.result) {
@@ -119,12 +122,17 @@ export function IdeaWorkbench({
           <Badge tone="orange">Hỗ trợ tư duy</Badge>
         </div>
 
-        <form onSubmit={runSpark} className="mt-5 space-y-4">
-          <Field label="Chủ đề, tác phẩm hoặc từ khóa gợi cảm hứng" htmlFor="spark-topic">
+        <form onSubmit={runSpark} noValidate className="mt-5 space-y-4">
+          <Field label="Chủ đề, tác phẩm hoặc từ khóa gợi cảm hứng" htmlFor="spark-topic" required error={topicError}>
             <Input
               id="spark-topic"
               value={topic}
-              onChange={(e) => setTopic(e.target.value)}
+              aria-invalid={Boolean(topicError)}
+              maxLength={160}
+              onChange={(e) => {
+                setTopic(e.target.value);
+                if (topicError) setTopicError("");
+              }}
               placeholder="Ví dụ: Buổi chiều mùa thu, Đọc Thu điếu, Tình bạn lớp 8, Văn hóa đọc..."
             />
           </Field>

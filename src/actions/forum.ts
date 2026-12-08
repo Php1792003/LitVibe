@@ -185,12 +185,17 @@ export async function deleteOwnReplyAction(formData: FormData) {
   revalidatePath(`/forum/${r.comment.workId}`);
 }
 
-const reportSchema = z.object({
-  targetType: z.enum(["WORK", "COMMENT", "REPLY"]),
-  targetId: z.string().min(1),
-  reason: z.enum(REPORT_REASONS),
-  details: z.string().trim().max(500).optional().default(""),
-});
+const reportSchema = z
+  .object({
+    targetType: z.enum(["WORK", "COMMENT", "REPLY"]),
+    targetId: z.string().min(1),
+    reason: z.enum(REPORT_REASONS),
+    details: z.string().trim().max(500, "Chi tiết tối đa 500 ký tự").optional().default(""),
+  })
+  .refine((d) => d.reason !== "Khác" || d.details.length >= 8, {
+    path: ["details"],
+    message: "Vui lòng mô tả cụ thể (tối thiểu 8 ký tự) khi chọn lí do Khác.",
+  });
 
 export async function createReportAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {

@@ -79,12 +79,21 @@ export async function submitQuizAction(_prev: ActionState, formData: FormData): 
     if (questions.length === 0) return fail("Bài trắc nghiệm chưa có câu hỏi.");
 
     const answers: number[] = [];
+    const missing: Record<string, string> = {};
     let correct = 0;
     for (let i = 0; i < questions.length; i++) {
       const raw = formData.get(`q_${i}`);
-      const chosen = raw === null ? -1 : Number(raw);
+      if (raw === null || String(raw).trim() === "") {
+        missing[`q_${i}`] = `Vui lòng chọn đáp án cho Câu ${i + 1}.`;
+        answers.push(-1);
+        continue;
+      }
+      const chosen = Number(raw);
       answers.push(chosen);
       if (chosen === questions[i].answer) correct++;
+    }
+    if (Object.keys(missing).length > 0) {
+      return fail(`Bạn còn ${Object.keys(missing).length} câu hỏi chưa chọn đáp án.`, missing);
     }
     const score = Math.round((correct / questions.length) * 100) / 10; // scale 0-10
 

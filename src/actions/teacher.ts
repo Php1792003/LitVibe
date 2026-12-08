@@ -10,7 +10,7 @@ import { deleteStoredFile } from "@/lib/storage";
 import { logActivity, logModeration, notify } from "@/lib/services";
 import { fail, handleActionError, success, type ActionState } from "@/lib/action-utils";
 import { MATERIAL_TYPES, SUBMISSION_GENRES } from "@/lib/constants";
-import { buildSearchText, excerpt, slugify } from "@/lib/utils";
+import { buildSearchText, excerpt, slugify, toEmbedUrl } from "@/lib/utils";
 
 // ───────────────────── 1. Submission Review (Approve / Revision / Reject) ─────────────────────
 const reviewSchema = z.object({
@@ -253,6 +253,16 @@ export async function saveMaterialAction(_prev: ActionState, formData: FormData)
   try {
     const teacher = await assertUser(["TEACHER", "ADMIN"]);
     const data = materialSchema.parse(Object.fromEntries(formData));
+    if (data.videoUrl && !toEmbedUrl(data.videoUrl)) {
+      return fail("Đường dẫn video chưa hợp lệ.", {
+        videoUrl: "Chỉ hỗ trợ đường dẫn YouTube (youtube.com / youtu.be) hoặc Vimeo.",
+      });
+    }
+    if (data.type === "VIDEO" && !data.videoUrl) {
+      return fail("Học liệu loại Video bài giảng cần có đường dẫn video.", {
+        videoUrl: "Nhập đường dẫn YouTube hoặc Vimeo cho bài giảng video.",
+      });
+    }
     const searchText = buildSearchText(data.title, data.summary, data.workAuthor, data.genre, data.content);
     const payload = {
       title: data.title,
@@ -327,8 +337,24 @@ export async function createExerciseAction(_prev: ActionState, formData: FormDat
     }
     if (data.kind === "QUIZ") {
       try {
-        const parsed = JSON.parse(data.questionsJson);
-        if (!Array.isArray(parsed) || parsed.length === 0) return fail("Cần ít nhất 1 câu hỏi trắc nghiệm.");
+        const parsed = JSON.parse(data.questionsJson) as { question?: string; options?: string[]; answer?: number }[];
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          return fail("Cần ít nhất 1 câu hỏi trắc nghiệm có nội dung.", { questionsJson: "Nhập ít nhất 1 câu hỏi." });
+        }
+        for (let i = 0; i < parsed.length; i++) {
+          const q = parsed[i];
+          if (!q.question || q.question.trim().length < 4) {
+            return fail(`Câu hỏi ${i + 1} cần tối thiểu 4 ký tự.`, { questionsJson: `Câu hỏi ${i + 1} quá ngắn.` });
+          }
+          const opts = Array.isArray(q.options) ? q.options.map((o) => String(o ?? "").trim()) : [];
+          const nonEmpty = opts.filter(Boolean);
+          if (nonEmpty.length < 2) {
+            return fail(`Câu hỏi ${i + 1} cần ít nhất 2 phương án trả lời.`, { questionsJson: `Câu hỏi ${i + 1} thiếu phương án.` });
+          }
+          if (typeof q.answer !== "number" || !opts[q.answer]) {
+            return fail(`Câu hỏi ${i + 1}: đáp án đúng đang trỏ vào ô trống.`, { questionsJson: `Chọn lại đáp án đúng cho Câu ${i + 1}.` });
+          }
+        }
       } catch {
         return fail("Dữ liệu câu hỏi không hợp lệ.");
       }
@@ -362,16 +388,21 @@ export async function deleteExerciseAction(formData: FormData) {
 }
 
 // ───────────────────── 4. Writing Challenges CRUD ─────────────────────
-const challengeSchema = z.object({
-  id: z.string().optional(),
-  title: z.string().trim().min(4, "Nhập tên thử thách").max(160),
-  prompt: z.string().trim().min(10, "Nhập đề bài gợi mở").max(600),
-  description: z.string().trim().min(10, "Nhập mô tả hướng dẫn").max(1000),
-  genre: z.enum([...SUBMISSION_GENRES, ""]).optional().default(""),
-  startsAt: z.string().min(1),
-  endsAt: z.string().min(1),
-  isFeatured: z.string().optional(),
-});
+const challengeSchema = z
+  .object({
+    id: z.string().optional(),
+    title: z.string().trim().min(4, "Tên thử thách tối thiểu 4 ký tự").max(160),
+    prompt: z.string().trim().min(10, "Đề bài gợi mở tối thiểu 10 ký tự").max(600),
+    description: z.string().trim().min(10, "Hướng dẫn chi tiết tối thiểu 10 ký tự").max(1000),
+    genre: z.enum([...SUBMISSION_GENRES, ""]).optional().default(""),
+    startsAt: z.string().min(1, "Chọn ngày bắt đầu"),
+    endsAt: z.string().min(1, "Chọn ngày kết thúc"),
+    isFeatured: z.string().optional(),
+  })
+  .refine((d) => new Date(d.endsAt) >= new Date(d.startsAt), {
+    path: ["endsAt"],
+    message: "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.",
+  });
 
 export async function saveChallengeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {

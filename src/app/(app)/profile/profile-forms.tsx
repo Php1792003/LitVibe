@@ -91,21 +91,21 @@ export function ProfileForms({
           {(s) => (
             <>
               <input type="hidden" name="avatarColor" value={color} />
-              <Field label="Tên hiển thị / Bút danh" htmlFor="pf-name" error={s.errors?.displayName}>
-                <Input id="pf-name" name="displayName" defaultValue={profile.displayName} required />
+              <Field label="Tên hiển thị / Bút danh" htmlFor="pf-name" required error={s.errors?.displayName}>
+                <Input id="pf-name" name="displayName" defaultValue={profile.displayName} required minLength={2} maxLength={80} />
               </Field>
-              <Field label="Phương châm viết văn (Motto)" htmlFor="pf-motto">
-                <Input id="pf-motto" name="motto" defaultValue={profile.motto} placeholder="VD: Giữ lại những điều nhỏ bé bằng con chữ." />
+              <Field label="Phương châm viết văn (Motto)" htmlFor="pf-motto" error={s.errors?.motto}>
+                <Input id="pf-motto" name="motto" defaultValue={profile.motto} maxLength={180} placeholder="VD: Giữ lại những điều nhỏ bé bằng con chữ." />
               </Field>
-              <Field label="Giới thiệu bản thân" htmlFor="pf-bio">
-                <Textarea id="pf-bio" name="bio" rows={3} defaultValue={profile.bio} placeholder="Kể đôi nét về sở thích đọc sách và hành trình viết của bạn..." />
+              <Field label="Giới thiệu bản thân" htmlFor="pf-bio" error={s.errors?.bio}>
+                <Textarea id="pf-bio" name="bio" rows={3} defaultValue={profile.bio} maxLength={500} placeholder="Kể đôi nét về sở thích đọc sách và hành trình viết của bạn..." />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Sở thích văn học (cách nhau bằng dấu phẩy)" htmlFor="pf-int">
-                  <Input id="pf-int" name="literaryInterests" defaultValue={profile.literaryInterests} placeholder="Thơ tự do, Tản văn, Truyện ngắn" />
+                <Field label="Sở thích văn học (cách nhau bằng dấu phẩy)" htmlFor="pf-int" error={s.errors?.literaryInterests}>
+                  <Input id="pf-int" name="literaryInterests" defaultValue={profile.literaryInterests} maxLength={250} placeholder="Thơ tự do, Tản văn, Truyện ngắn" />
                 </Field>
-                <Field label="Tác giả yêu thích" htmlFor="pf-auth">
-                  <Input id="pf-auth" name="favoriteAuthors" defaultValue={profile.favoriteAuthors} placeholder="Nguyễn Khuyến, Thạch Lam..." />
+                <Field label="Tác giả yêu thích" htmlFor="pf-auth" error={s.errors?.favoriteAuthors}>
+                  <Input id="pf-auth" name="favoriteAuthors" defaultValue={profile.favoriteAuthors} maxLength={250} placeholder="Nguyễn Khuyến, Thạch Lam..." />
                 </Field>
               </div>
               <div className="rounded-xl border border-line bg-cream/60 p-3.5">
@@ -130,17 +130,30 @@ export function ProfileForms({
           <h2 className="text-xl font-semibold text-navy">Đổi mật khẩu</h2>
         </div>
         <p className="mt-1 text-sm text-muted">Giữ an toàn cho tài khoản học sinh của bạn bằng mật khẩu đủ mạnh (≥ 8 ký tự).</p>
-        <ActionForm action={changePasswordAction} resetOnSuccess className="mt-5 space-y-4">
+        <ActionForm
+          action={changePasswordAction}
+          resetOnSuccess
+          validate={(fd) => {
+            const errs: Record<string, string> = {};
+            const curr = String(fd.get("currentPassword") ?? "");
+            const next = String(fd.get("newPassword") ?? "");
+            const cfm = String(fd.get("confirmPassword") ?? "");
+            if (next && curr && next === curr) errs.newPassword = "Mật khẩu mới phải khác mật khẩu hiện tại.";
+            if (next && cfm && next !== cfm) errs.confirmPassword = "Mật khẩu xác nhận không khớp.";
+            return errs;
+          }}
+          className="mt-5 space-y-4"
+        >
           {(s) => (
             <>
-              <Field label="Mật khẩu hiện tại" htmlFor="pw-curr" error={s.errors?.currentPassword}>
+              <Field label="Mật khẩu hiện tại" htmlFor="pw-curr" required error={s.errors?.currentPassword}>
                 <Input id="pw-curr" name="currentPassword" type="password" required />
               </Field>
-              <Field label="Mật khẩu mới" htmlFor="pw-new" error={s.errors?.newPassword}>
-                <Input id="pw-new" name="newPassword" type="password" required />
+              <Field label="Mật khẩu mới" htmlFor="pw-new" required error={s.errors?.newPassword} hint="Tối thiểu 8 ký tự">
+                <Input id="pw-new" name="newPassword" type="password" required minLength={8} maxLength={72} />
               </Field>
-              <Field label="Nhập lại mật khẩu mới" htmlFor="pw-cfm" error={s.errors?.confirmPassword}>
-                <Input id="pw-cfm" name="confirmPassword" type="password" required />
+              <Field label="Nhập lại mật khẩu mới" htmlFor="pw-cfm" required error={s.errors?.confirmPassword}>
+                <Input id="pw-cfm" name="confirmPassword" type="password" required minLength={8} maxLength={72} />
               </Field>
               <SubmitButton variant="outline" className="w-full" pendingText="Đang cập nhật...">
                 Cập nhật mật khẩu

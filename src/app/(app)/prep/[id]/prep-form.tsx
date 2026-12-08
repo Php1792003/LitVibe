@@ -8,6 +8,7 @@ import { FieldError, Input, Textarea } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/client";
 import type { PrepQuestion } from "@/lib/outline-ai";
 import { savePrepSubmissionAction } from "@/actions/prep";
+import { cn } from "@/lib/utils";
 
 export function PrepAnswerForm({
   outlineId,
@@ -36,6 +37,20 @@ export function PrepAnswerForm({
   return (
     <ActionForm
       action={savePrepSubmissionAction}
+      skipHtmlValidation
+      validate={(fd, submitter) => {
+        const intent = submitter?.getAttribute("value") || "draft";
+        if (intent !== "submit") return null;
+        const errs: Record<string, string> = {};
+        questions.forEach((q, idx) => {
+          const val = String(fd.get(`ans_${q.id}`) ?? "").trim();
+          if (q.required && !val) {
+            errs[q.id] = `Vui lòng trả lời Câu ${idx + 1} trước khi nộp bài.`;
+            errs[`ans_${q.id}`] = `Vui lòng trả lời Câu ${idx + 1} trước khi nộp bài.`;
+          }
+        });
+        return errs;
+      }}
       onSuccess={(s) => {
         if (s.data?.status === "SUBMITTED" && s.data?.submissionId) {
           router.push(`/prep/submissions/${s.data.submissionId}`);
@@ -49,8 +64,17 @@ export function PrepAnswerForm({
           {sections.map((sec) => (
             <Card key={sec.name} className="p-6 space-y-5">
               <h2 className="border-b border-line pb-3 text-xl font-semibold text-navy">{sec.name}</h2>
-              {sec.items.map(({ q, num }) => (
-                <div key={q.id} className="space-y-2.5 rounded-xl border border-line bg-paper p-4">
+              {sec.items.map(({ q, num }) => {
+                const err = state.errors?.[q.id] || state.errors?.[`ans_${q.id}`];
+                return (
+                <div
+                  key={q.id}
+                  data-field={q.id}
+                  className={cn(
+                    "space-y-2.5 rounded-xl border bg-paper p-4",
+                    err ? "border-rose bg-rose/[0.03]" : "border-line",
+                  )}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <label htmlFor={`ans_${q.id}`} className="text-[15px] font-semibold leading-snug text-navy">
                       <span className="mr-1.5 text-orange-700">Câu {num}.</span>
@@ -101,7 +125,7 @@ export function PrepAnswerForm({
                     />
                   )}
 
-                  <FieldError message={state.errors?.[q.id]} />
+                  <FieldError message={err} />
 
                   {questionNotes[q.id] && (
                     <div className="mt-2 flex items-start gap-2 rounded-lg border border-teal/30 bg-teal/8 px-3.5 py-2.5 text-xs text-navy">
@@ -112,7 +136,8 @@ export function PrepAnswerForm({
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </Card>
           ))}
 

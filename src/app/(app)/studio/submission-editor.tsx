@@ -126,6 +126,21 @@ export function SubmissionEditor({
 
       <ActionForm
         action={saveSubmissionAction}
+        validate={(fd, submitter) => {
+          const errs: Record<string, string> = {};
+          const t = String(fd.get("title") ?? "").trim();
+          if (t.length < 3) errs.title = "Tiêu đề tác phẩm cần tối thiểu 3 ký tự.";
+          const intent = submitter?.getAttribute("value") || "draft";
+          if (intent === "submit") {
+            const isMedia = ["VIDEO_DIEN_CAM", "PODCAST", "TRANH_MINH_HOA"].includes(genre);
+            if (!isMedia && words < 15) {
+              errs.content = `Bài viết cần tối thiểu 15 từ trước khi gửi giáo viên phê duyệt (hiện có ${words} từ).`;
+            } else if (isMedia && words < 5 && attachments.length === 0) {
+              errs.content = "Với thể loại đa phương tiện, hãy tải tệp minh họa/video/âm thanh hoặc viết giới thiệu (≥ 5 từ).";
+            }
+          }
+          return errs;
+        }}
         onSuccess={(s) => {
           const newId = String(s.data?.id ?? "");
           const newStatus = String(s.data?.status ?? "");
@@ -152,7 +167,7 @@ export function SubmissionEditor({
                 <span className="text-xs font-medium text-muted">{words} từ</span>
               </div>
 
-              <Field label="Tiêu đề tác phẩm" htmlFor="sub-title" error={s.errors?.title}>
+              <Field label="Tiêu đề tác phẩm" htmlFor="sub-title" required error={s.errors?.title}>
                 <Input
                   id="sub-title"
                   name="title"
@@ -160,6 +175,8 @@ export function SubmissionEditor({
                   placeholder="Nhập tiêu đề thật ấn tượng cho tác phẩm của bạn..."
                   className="h-12 font-display text-xl font-semibold text-navy"
                   required
+                  minLength={3}
+                  maxLength={160}
                 />
               </Field>
 
@@ -168,6 +185,7 @@ export function SubmissionEditor({
                   id="sub-desc"
                   name="description"
                   defaultValue={initial?.description ?? ""}
+                  maxLength={400}
                   placeholder="1–2 câu ngắn giới thiệu cảm hứng hoặc nội dung chính..."
                 />
               </Field>
@@ -216,6 +234,8 @@ export function SubmissionEditor({
                     ref={textareaRef}
                     rows={16}
                     value={content}
+                    aria-invalid={Boolean(s.errors?.content)}
+                    data-field="content"
                     onChange={(e) => setContent(e.target.value)}
                     placeholder={
                       genreMeta.media

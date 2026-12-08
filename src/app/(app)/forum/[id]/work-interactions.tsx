@@ -128,23 +128,40 @@ function ReportDialog({ open, onClose, targetType, targetId }: { open: boolean; 
       title="Báo cáo nội dung chưa phù hợp"
       description="Giáo viên phụ trách sẽ xem xét báo cáo này để giữ môi trường LitVibe an toàn và văn minh."
     >
-      <ActionForm action={createReportAction} resetOnSuccess onSuccess={onClose} className="space-y-4">
-        <input type="hidden" name="targetType" value={targetType} />
-        <input type="hidden" name="targetId" value={targetId} />
-        <Field label="Lí do báo cáo" htmlFor="rep-reason">
-          <Select id="rep-reason" name="reason">
-            {REPORT_REASONS.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Chi tiết thêm (tùy chọn)" htmlFor="rep-details">
-          <Textarea id="rep-details" name="details" rows={3} placeholder="Mô tả ngắn gọn vấn đề bạn nhận thấy..." />
-        </Field>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>
-          <SubmitButton variant="danger" pendingText="Đang gửi...">Gửi báo cáo</SubmitButton>
-        </div>
+      <ActionForm
+        action={createReportAction}
+        resetOnSuccess
+        onSuccess={onClose}
+        validate={(fd) => {
+          const reason = String(fd.get("reason") ?? "");
+          const details = String(fd.get("details") ?? "").trim();
+          if (reason === "Khác" && details.length < 8) {
+            return { details: "Vui lòng mô tả cụ thể (tối thiểu 8 ký tự) khi chọn lí do Khác." };
+          }
+          return null;
+        }}
+        className="space-y-4"
+      >
+        {(s) => (
+          <>
+            <input type="hidden" name="targetType" value={targetType} />
+            <input type="hidden" name="targetId" value={targetId} />
+            <Field label="Lí do báo cáo" htmlFor="rep-reason" required error={s.errors?.reason}>
+              <Select id="rep-reason" name="reason" required>
+                {REPORT_REASONS.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Chi tiết thêm (bắt buộc nếu chọn Khác)" htmlFor="rep-details" error={s.errors?.details}>
+              <Textarea id="rep-details" name="details" rows={3} maxLength={500} placeholder="Mô tả ngắn gọn vấn đề bạn nhận thấy..." />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>
+              <SubmitButton variant="danger" pendingText="Đang gửi...">Gửi báo cáo</SubmitButton>
+            </div>
+          </>
+        )}
       </ActionForm>
     </Dialog>
   );
@@ -219,6 +236,14 @@ export function PositiveFeedbackSection({
 
         <ActionForm
           action={postCommentAction}
+          validate={(fd) => {
+            const text = String(fd.get("content") ?? "").trim();
+            const starter = COMMENT_TYPE_INFO[selectedType].starter.trim();
+            if (starter && text === starter) {
+              return { content: "Hãy viết tiếp cảm nhận cụ thể của bạn sau câu gợi ý nhé!" };
+            }
+            return null;
+          }}
           onSuccess={() => setDraft("")}
           className="mt-4 space-y-3"
         >
@@ -229,6 +254,10 @@ export function PositiveFeedbackSection({
               <Textarea
                 name="content"
                 rows={3}
+                required
+                minLength={4}
+                maxLength={2000}
+                data-required-msg="Vui lòng nhập nội dung phản hồi trước khi gửi."
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={COMMENT_TYPE_INFO[selectedType].starter || "Viết cảm nhận hoặc câu hỏi cho tác giả..."}
@@ -313,12 +342,25 @@ export function PositiveFeedbackSection({
                         onSuccess={() => setReplyingTo(null)}
                         className="mt-3 space-y-2 rounded-xl border border-line bg-paper p-3"
                       >
-                        <input type="hidden" name="commentId" value={c.id} />
-                        <Textarea name="content" rows={2} placeholder={`Trả lời ${c.author.displayName}...`} required />
-                        <div className="flex justify-end gap-2">
-                          <Button type="button" variant="ghost" size="sm" onClick={() => setReplyingTo(null)}>Hủy</Button>
-                          <SubmitButton size="sm" pendingText="Đang gửi...">Gửi trả lời</SubmitButton>
-                        </div>
+                        {(rs) => (
+                          <>
+                            <input type="hidden" name="commentId" value={c.id} />
+                            <Textarea
+                              name="content"
+                              rows={2}
+                              required
+                              minLength={2}
+                              maxLength={1500}
+                              data-required-msg="Vui lòng nhập nội dung trả lời."
+                              placeholder={`Trả lời ${c.author.displayName}...`}
+                            />
+                            <FieldError message={rs.errors?.content} />
+                            <div className="flex justify-end gap-2">
+                              <Button type="button" variant="ghost" size="sm" onClick={() => setReplyingTo(null)}>Hủy</Button>
+                              <SubmitButton size="sm" pendingText="Đang gửi...">Gửi trả lời</SubmitButton>
+                            </div>
+                          </>
+                        )}
                       </ActionForm>
                     )}
 

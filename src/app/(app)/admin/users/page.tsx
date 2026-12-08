@@ -42,20 +42,28 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
       <Card className="p-6">
         <h2 className="text-lg font-semibold text-navy">Tạo tài khoản mới</h2>
         <ActionForm action={createUserAction} resetOnSuccess className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          <Field label="Họ và tên">
-            <Input name="fullName" placeholder="Nguyễn Văn B" required />
+          <Field label="Họ và tên" required>
+            <Input name="fullName" placeholder="Nguyễn Văn B" required minLength={2} maxLength={80} />
             <FormFieldError name="fullName" />
           </Field>
-          <Field label="Tên đăng nhập">
-            <Input name="username" placeholder="vanb" required />
+          <Field label="Tên đăng nhập" required>
+            <Input
+              name="username"
+              placeholder="vanb"
+              required
+              minLength={3}
+              maxLength={24}
+              pattern="[a-z0-9_.]{3,24}"
+              data-pattern-msg="3–24 ký tự thường không dấu, số, . hoặc _"
+            />
             <FormFieldError name="username" />
           </Field>
-          <Field label="Email">
+          <Field label="Email" required>
             <Input name="email" type="email" placeholder="vanb@litvibe.edu.vn" required />
             <FormFieldError name="email" />
           </Field>
-          <Field label="Mật khẩu (≥8 ký tự)">
-            <Input name="password" type="password" placeholder="••••••••" required />
+          <Field label="Mật khẩu (≥8 ký tự)" required>
+            <Input name="password" type="password" placeholder="••••••••" required minLength={8} maxLength={72} />
             <FormFieldError name="password" />
           </Field>
           <Field label="Vai trò">
@@ -119,7 +127,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <form action={updateUserAdminAction} className="flex flex-wrap items-center gap-2">
+                      <ActionForm action={updateUserAdminAction} className="flex flex-wrap items-center gap-2">
                         <input type="hidden" name="userId" value={u.id} />
                         <Select name="roleKey" defaultValue={u.role.key} disabled={isSelf} className="h-8 w-36 text-xs">
                           {ROLES.map((r) => (
@@ -137,13 +145,25 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                           <option value="LOCKED">Đã khóa</option>
                         </Select>
                         <SubmitButton size="sm" variant="outline">Lưu</SubmitButton>
-                      </form>
+                      </ActionForm>
                     </td>
                     <td className="px-4 py-3.5">
-                      <ActionForm action={resetUserPasswordAction} resetOnSuccess className="flex items-center gap-1.5">
-                        <input type="hidden" name="userId" value={u.id} />
-                        <Input name="newPassword" type="password" placeholder="Mật khẩu mới..." className="h-8 w-36 text-xs" />
-                        <SubmitButton size="sm" variant="ghost">Đổi MK</SubmitButton>
+                      <ActionForm action={resetUserPasswordAction} resetOnSuccess className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <input type="hidden" name="userId" value={u.id} />
+                          <Input
+                            name="newPassword"
+                            type="password"
+                            required
+                            minLength={8}
+                            maxLength={72}
+                            data-required-msg="Nhập mật khẩu mới (≥ 8 ký tự)."
+                            placeholder="Mật khẩu mới (≥8)..."
+                            className="h-8 w-36 text-xs"
+                          />
+                          <SubmitButton size="sm" variant="ghost">Đổi MK</SubmitButton>
+                        </div>
+                        <FormFieldError name="newPassword" />
                       </ActionForm>
                     </td>
                   </tr>

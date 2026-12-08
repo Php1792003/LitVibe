@@ -36,16 +36,32 @@ export default async function AdminClassesPage() {
         <Card className="h-fit p-6">
           <h2 className="text-lg font-semibold text-navy">Thêm lớp học mới</h2>
           <ActionForm action={createClassAction} resetOnSuccess className="mt-4 space-y-4">
-            <Field label="Tên lớp">
-              <Input name="name" placeholder="VD: 8A3" required />
+            <Field label="Tên lớp" required>
+              <Input name="name" placeholder="VD: 8A3" required minLength={2} maxLength={30} />
               <FormFieldError name="name" />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Năm học">
-                <Input name="schoolYear" defaultValue="2025-2026" required />
+              <Field label="Năm học" required>
+                <Input
+                  name="schoolYear"
+                  defaultValue="2025-2026"
+                  required
+                  pattern="\d{4}-\d{4}"
+                  data-pattern-msg="Định dạng YYYY-YYYY (VD: 2025-2026)"
+                />
+                <FormFieldError name="schoolYear" />
               </Field>
-              <Field label="Mã tham gia (join code)">
-                <Input name="joinCode" placeholder="VAN8A3" className="uppercase" required />
+              <Field label="Mã tham gia (join code)" required>
+                <Input
+                  name="joinCode"
+                  placeholder="VAN8A3"
+                  className="uppercase"
+                  required
+                  minLength={4}
+                  maxLength={16}
+                  pattern="[A-Za-z0-9]{4,16}"
+                  data-pattern-msg="4–16 chữ cái hoặc số, không dấu cách"
+                />
                 <FormFieldError name="joinCode" />
               </Field>
             </div>
@@ -106,16 +122,35 @@ export default async function AdminClassesPage() {
                     </ActionForm>
                   </div>
 
-                  <ActionForm action={updateClassAction} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[110px_110px_120px_1fr_auto] lg:items-end">
+                  <ActionForm action={updateClassAction} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[110px_110px_120px_1fr_auto] lg:items-start">
                     <input type="hidden" name="id" value={c.id} />
-                    <Field label="Tên lớp">
-                      <Input name="name" defaultValue={c.name} className="h-9 text-xs font-semibold" required />
+                    <Field label="Tên lớp" required>
+                      <Input name="name" defaultValue={c.name} className="h-9 text-xs font-semibold" required minLength={2} maxLength={30} />
+                      <FormFieldError name="name" />
                     </Field>
-                    <Field label="Năm học">
-                      <Input name="schoolYear" defaultValue={c.schoolYear} className="h-9 text-xs" required />
+                    <Field label="Năm học" required>
+                      <Input
+                        name="schoolYear"
+                        defaultValue={c.schoolYear}
+                        className="h-9 text-xs"
+                        required
+                        pattern="\d{4}-\d{4}"
+                        data-pattern-msg="VD: 2025-2026"
+                      />
+                      <FormFieldError name="schoolYear" />
                     </Field>
-                    <Field label="Mã tham gia">
-                      <Input name="joinCode" defaultValue={c.joinCode} className="h-9 uppercase text-xs font-semibold" required />
+                    <Field label="Mã tham gia" required>
+                      <Input
+                        name="joinCode"
+                        defaultValue={c.joinCode}
+                        className="h-9 uppercase text-xs font-semibold"
+                        required
+                        minLength={4}
+                        maxLength={16}
+                        pattern="[A-Za-z0-9]{4,16}"
+                        data-pattern-msg="4–16 chữ/số"
+                      />
+                      <FormFieldError name="joinCode" />
                     </Field>
                     <Field label="Giáo viên phụ trách">
                       <Select name="homeroomTeacherId" defaultValue={c.homeroomTeacherId ?? ""} className="h-9 text-xs">
@@ -125,7 +160,9 @@ export default async function AdminClassesPage() {
                         ))}
                       </Select>
                     </Field>
-                    <SubmitButton size="sm" variant="outline" pendingText="Đang lưu...">Cập nhật</SubmitButton>
+                    <div className="lg:pt-6">
+                      <SubmitButton size="sm" variant="outline" pendingText="Đang lưu...">Cập nhật</SubmitButton>
+                    </div>
                   </ActionForm>
                 </Card>
               );

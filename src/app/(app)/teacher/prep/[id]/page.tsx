@@ -9,8 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { ConfirmSubmit, SubmitButton } from "@/components/ui/client";
 import { PREP_STATUS_LABELS } from "@/lib/constants";
+import type { PrepQuestion } from "@/lib/outline-ai";
 import { timeAgo } from "@/lib/utils";
 import { deleteOutlineAction, recallOutlineAction, restoreOutlineAction } from "@/actions/prep";
+import { OutlineQuestionsModal } from "./outline-questions-modal";
 
 export default async function TeacherOutlineDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser(["TEACHER", "ADMIN"]);
@@ -41,6 +43,7 @@ export default async function TeacherOutlineDetailPage({ params }: { params: Pro
   const subByStudent = new Map(outline.submissions.map((s) => [s.studentId, s]));
   const teacherName = outline.assignedTeacher.profile?.displayName ?? outline.assignedTeacher.fullName;
   const isRecalled = outline.status === "RECALLED";
+  const parsedQuestions: PrepQuestion[] = JSON.parse(outline.questions || "[]");
   const canManage =
     user.role === "ADMIN" ||
     outline.assignedTeacherId === user.id ||
@@ -59,6 +62,7 @@ export default async function TeacherOutlineDetailPage({ params }: { params: Pro
               <Download /> Tải tệp đề cương gốc
             </a>
           )}
+          {canManage && <OutlineQuestionsModal outlineId={outline.id} initialQuestions={parsedQuestions} />}
           {canManage && !isRecalled && (
             <ActionForm action={recallOutlineAction}>
               <input type="hidden" name="id" value={outline.id} />

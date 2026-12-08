@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Send, Star } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { Card } from "@/components/ui/card";
-import { Field, FieldError, Input, Textarea } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/client";
 import { submitPeerReviewAction } from "@/actions/prep";
 import { cn } from "@/lib/utils";
@@ -52,23 +52,24 @@ export function PeerReviewForm({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Điểm bạn làm tốt">
-                <Input name="strength" defaultValue={existing?.strength ?? ""} placeholder="VD: Ý trả lời câu 2 rất rõ ràng, có dẫn chứng..." />
+              <Field label="Điểm bạn làm tốt" error={s.errors?.strength}>
+                <Input name="strength" defaultValue={existing?.strength ?? ""} maxLength={400} placeholder="VD: Ý trả lời câu 2 rất rõ ràng, có dẫn chứng..." />
               </Field>
-              <Field label="Gợi ý bổ sung thêm">
-                <Input name="suggestion" defaultValue={existing?.suggestion ?? ""} placeholder="VD: Câu 4 có thể nêu thêm 1 chi tiết nghệ thuật..." />
+              <Field label="Gợi ý bổ sung thêm" error={s.errors?.suggestion}>
+                <Input name="suggestion" defaultValue={existing?.suggestion ?? ""} maxLength={400} placeholder="VD: Câu 4 có thể nêu thêm 1 chi tiết nghệ thuật..." />
               </Field>
             </div>
 
-            <Field label="Nhận xét tổng quan dành cho bạn" error={s.errors?.comment}>
+            <Field label="Nhận xét tổng quan dành cho bạn" required error={s.errors?.comment}>
               <Textarea
                 name="comment"
                 rows={3}
                 defaultValue={existing?.comment ?? ""}
                 placeholder="Viết lời động viên và nhận xét văn minh cho bài soạn của bạn..."
                 required
+                minLength={5}
+                maxLength={1500}
               />
-              <FieldError message={s.errors?.comment} />
             </Field>
 
             <SubmitButton pendingText="Đang gửi đánh giá...">

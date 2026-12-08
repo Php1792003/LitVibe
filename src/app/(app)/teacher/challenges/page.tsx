@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Plus, Trash2, Trophy } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { ActionForm } from "@/components/action-form";
+import { ActionForm, FormFieldError } from "@/components/action-form";
 import { Card, PageHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -35,14 +35,17 @@ export default async function TeacherChallengesPage() {
         <Card className="h-fit p-6">
           <h2 className="text-xl font-semibold text-navy">Tạo thử thách mới</h2>
           <ActionForm action={saveChallengeAction} resetOnSuccess className="mt-4 space-y-4">
-            <Field label="Tên thử thách" htmlFor="ch-title">
-              <Input id="ch-title" name="title" placeholder="VD: Thử thách tuần 6: Một góc nhìn từ bài thơ..." required />
+            <Field label="Tên thử thách" htmlFor="ch-title" required>
+              <Input id="ch-title" name="title" placeholder="VD: Thử thách tuần 6: Một góc nhìn từ bài thơ..." required minLength={4} maxLength={160} />
+              <FormFieldError name="title" />
             </Field>
-            <Field label="Câu hỏi / Đề bài gợi mở" htmlFor="ch-prompt">
-              <Textarea id="ch-prompt" name="prompt" rows={3} placeholder="Đề bài ngắn gọn, truyền cảm hứng..." required />
+            <Field label="Câu hỏi / Đề bài gợi mở" htmlFor="ch-prompt" required>
+              <Textarea id="ch-prompt" name="prompt" rows={3} placeholder="Đề bài ngắn gọn, truyền cảm hứng..." required minLength={10} maxLength={600} />
+              <FormFieldError name="prompt" />
             </Field>
-            <Field label="Hướng dẫn chi tiết" htmlFor="ch-desc">
-              <Textarea id="ch-desc" name="description" rows={3} placeholder="Độ dài gợi ý, thể loại khuyến khích..." required />
+            <Field label="Hướng dẫn chi tiết" htmlFor="ch-desc" required>
+              <Textarea id="ch-desc" name="description" rows={3} placeholder="Độ dài gợi ý, thể loại khuyến khích..." required minLength={10} maxLength={1000} />
+              <FormFieldError name="description" />
             </Field>
             <Field label="Thể loại gợi ý (tùy chọn)" htmlFor="ch-genre">
               <Select id="ch-genre" name="genre" defaultValue="">
@@ -53,11 +56,13 @@ export default async function TeacherChallengesPage() {
               </Select>
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Ngày bắt đầu" htmlFor="ch-start">
+              <Field label="Ngày bắt đầu" htmlFor="ch-start" required>
                 <Input id="ch-start" name="startsAt" type="date" defaultValue={today} required />
+                <FormFieldError name="startsAt" />
               </Field>
-              <Field label="Ngày kết thúc" htmlFor="ch-end">
+              <Field label="Ngày kết thúc" htmlFor="ch-end" required>
                 <Input id="ch-end" name="endsAt" type="date" defaultValue={nextWeek} required />
+                <FormFieldError name="endsAt" />
               </Field>
             </div>
             <Checkbox name="isFeatured" defaultChecked label="Đặt làm Thử thách nổi bật tuần này trên Trang chủ" />

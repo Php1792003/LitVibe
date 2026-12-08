@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const fieldBase =
-  "w-full rounded-lg border border-line bg-white px-3.5 text-sm text-ink placeholder:text-muted/70 transition focus:border-navy-300 focus:outline-none focus:ring-4 focus:ring-navy-50 disabled:opacity-60 aria-[invalid=true]:border-rose";
+  "w-full rounded-lg border border-line bg-white px-3.5 text-sm text-ink placeholder:text-muted/70 transition focus:border-navy-300 focus:outline-none focus:ring-4 focus:ring-navy-50 disabled:opacity-60 aria-[invalid=true]:border-rose aria-[invalid=true]:bg-rose/[0.025] aria-[invalid=true]:focus:border-rose aria-[invalid=true]:focus:ring-rose/15";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...props }, ref) => (
   <input ref={ref} className={cn(fieldBase, "h-10", className)} {...props} />
@@ -35,7 +35,11 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
 
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="mt-1 text-xs font-medium text-rose">{message}</p>;
+  return (
+    <p role="alert" className="mt-1 text-xs font-medium text-rose">
+      {message}
+    </p>
+  );
 }
 
 export function Field({
@@ -43,6 +47,7 @@ export function Field({
   htmlFor,
   error,
   hint,
+  required,
   children,
   className,
 }: {
@@ -50,12 +55,16 @@ export function Field({
   htmlFor?: string;
   error?: string;
   hint?: string;
+  required?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <div className={className}>
-      <Label htmlFor={htmlFor}>{label}</Label>
+      <Label htmlFor={htmlFor}>
+        {label}
+        {required && <span className="ml-0.5 text-rose" aria-hidden="true">*</span>}
+      </Label>
       {children}
       {hint && !error && <p className="mt-1 text-xs text-muted">{hint}</p>}
       <FieldError message={error} />

@@ -56,7 +56,7 @@ export default async function NewOutlinePage() {
       : classOptions[0]?.homeroomTeacherId ?? teachers[0]?.id ?? "";
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-[1360px]">
       <PageHeader
         eyebrow="Trợ lý Đề cương AI"
         title="Upload đề cương & Giao form soạn bài"

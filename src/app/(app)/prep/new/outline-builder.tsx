@@ -5,10 +5,15 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   Check,
+  Eye,
+  EyeOff,
   FileText,
   Loader2,
   Plus,
+  PlusCircle,
   Save,
   Sparkles,
   Trash2,
@@ -16,6 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
+import { OutlineDocViewer } from "@/components/outline-doc-viewer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -54,6 +60,23 @@ Câu 4: Em cảm nhận được tâm trạng, tình cảm gì của nhà thơ q
 III. Kết nối sáng tạo
 Câu 5: Viết một đoạn văn ngắn (5–7 câu) chia sẻ ấn tượng của em sau khi đọc văn bản.`;
 
+function createBlankQuestion(type: PrepQuestionType = "LONG_TEXT", section = "Nội dung soạn bài"): PrepQuestion {
+  return {
+    id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    section,
+    prompt: "",
+    type,
+    options: type === "MULTIPLE_CHOICE" ? ["Phương án A", "Phương án B", "Phương án C", "Phương án D"] : undefined,
+    hint:
+      type === "MULTIPLE_CHOICE"
+        ? "Chọn đáp án chính xác nhất dựa theo đề cương."
+        : type === "SHORT_TEXT"
+          ? "Trả lời ngắn gọn, đúng trọng tâm."
+          : "Trình bày rõ ý và có dẫn chứng từ văn bản.",
+    required: true,
+  };
+}
+
 export function OutlineBuilder({
   classes,
   teachers,
@@ -72,14 +95,15 @@ export function OutlineBuilder({
   const [file, setFile] = useState<File | null>(null);
   const [rawText, setRawText] = useState("");
   const [parsing, setParsing] = useState(false);
+  const [uploadingManual, setUploadingManual] = useState(false);
+  const [showDocPreview, setShowDocPreview] = useState(true);
 
-  const [generatedSource, setGeneratedSource] = useState<"AI" | "PARSER" | null>(null);
+  const [generatedSource, setGeneratedSource] = useState<"AI" | "PARSER" | "MANUAL" | null>(null);
   const [sourceFileKey, setSourceFileKey] = useState("");
   const [sourceFileName, setSourceFileName] = useState("");
   const [title, setTitle] = useState("");
   const [lessonPeriod, setLessonPeriod] = useState("");
   const [description, setDescription] = useState("");
-  // Default select all assigned classes for teacher (or first class for admin / own class for student)
   const [selectedClassIds, setSelectedClassIds] = useState<string[]>(() =>
     isTeacher ? classes.map((c) => c.id) : classes[0] ? [classes[0].id] : [],
   );
@@ -121,7 +145,7 @@ export function OutlineBuilder({
       setLessonPeriod(json.lessonPeriod ?? "");
       setDescription(json.description ?? "");
       setQuestions(json.questions ?? []);
-      toast.success(`Đã tạo tự động ${json.questions?.length ?? 0} câu hỏi từ đề cương! Bạn có thể xem và chỉnh sửa trước khi giao bài.`);
+      toast.success(`Đã tạo tự động ${json.questions?.length ?? 0} câu hỏi từ đề cương! Bạn có thể chỉnh sửa hoặc thêm câu hỏi mới.`);
     } catch {
       toast.error("Lỗi kết nối khi phân tích đề cương.");
     } finally {
@@ -129,27 +153,64 @@ export function OutlineBuilder({
     }
   }
 
+  async function handleStartManual() {
+    // If user selected a file and hasn't uploaded it yet, upload it in "upload" mode so students see the full Word/PDF doc
+    if (file && !sourceFileKey) {
+      setUploadingManual(true);
+      try {
+        const fd = new FormData();
+        fd.set("mode", "upload");
+        fd.set("file", file);
+        if (rawText.trim()) fd.set("rawText", rawText.trim());
+        const res = await fetch("/api/prep/parse", { method: "POST", body: fd });
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+          toast.error(json.error || "Không thể tải tệp đề cương lên.");
+          return;
+        }
+        setSourceFileKey(json.sourceFileKey ?? "");
+        setSourceFileName(json.sourceFileName ?? file.name);
+        if (json.rawText) setRawText(json.rawText);
+        if (!title) setTitle(file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "));
+      } catch {
+        toast.error("Lỗi kết nối khi tải tệp đề cương.");
+        return;
+      } finally {
+        setUploadingManual(false);
+      }
+    }
+
+    if (!title) {
+      setTitle(file ? file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ") : "Đề cương soạn bài Ngữ văn 8");
+    }
+    setGeneratedSource((prev) => prev ?? "MANUAL");
+    setQuestions((prev) => (prev.length > 0 ? prev : [createBlankQuestion("LONG_TEXT", "I. Nội dung soạn bài")]));
+    toast.success("Đã mở khung tự tạo câu hỏi! Bạn có thể thêm bao nhiêu câu hỏi tùy thích.");
+  }
+
   function updateQuestion(idx: number, patch: Partial<PrepQuestion>) {
     setQuestions((prev) => prev.map((q, i) => (i === idx ? { ...q, ...patch } : q)));
   }
 
-  function addQuestion() {
-    setQuestions((prev) => [
-      ...prev,
-      {
-        id: `q_${Date.now()}_${prev.length + 1}`,
-        section: prev[prev.length - 1]?.section || "Nội dung soạn bài",
-        prompt: "",
-        type: "LONG_TEXT",
-        hint: "Trả lời ngắn gọn, rõ ý bằng lời văn của em.",
-        required: true,
-      },
-    ]);
+  function addQuestion(type: PrepQuestionType = "LONG_TEXT") {
+    const lastSection = questions[questions.length - 1]?.section || "I. Nội dung soạn bài";
+    setQuestions((prev) => [...prev, createBlankQuestion(type, lastSection)]);
   }
+
+  function moveQuestion(idx: number, dir: -1 | 1) {
+    const target = idx + dir;
+    if (target < 0 || target >= questions.length) return;
+    setQuestions((prev) => {
+      const next = [...prev];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return next;
+    });
+  }
+
+  const hasOutlinePreview = Boolean(file || sourceFileKey || rawText.trim().length > 0);
 
   return (
     <div className="space-y-6">
-      {/* Warning if teacher has no assigned classes yet */}
       {isTeacher && classes.length === 0 && (
         <div className="flex items-start gap-3 rounded-xl border border-orange/40 bg-orange-50 p-4 text-sm text-navy">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-orange-700" />
@@ -166,10 +227,10 @@ export function OutlineBuilder({
       <Card className="p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="eyebrow">Bước 1 · Tải đề cương</p>
-            <h2 className="mt-1 text-xl font-semibold text-navy">Upload tệp đề cương hoặc dán nội dung</h2>
+            <p className="eyebrow">Bước 1 · Tải file đề cương</p>
+            <h2 className="mt-1 text-xl font-semibold text-navy">Upload file Word / PDF đề cương hoặc dán nội dung</h2>
             <p className="mt-0.5 text-sm text-muted">
-              Hỗ trợ tệp Word (.DOCX), PDF (.PDF), văn bản (.TXT / .MD). AI sẽ tự động nhận diện từng phần, tách câu hỏi trắc nghiệm / tự luận và tạo form soạn bài.
+              Hỗ trợ file Word (.DOCX), PDF (.PDF), văn bản (.TXT / .MD). Nguyên file đề cương sẽ hiển thị trực tiếp bên trái màn hình làm bài của học sinh.
             </p>
           </div>
           <Button
@@ -178,6 +239,8 @@ export function OutlineBuilder({
             size="sm"
             onClick={() => {
               setFile(null);
+              setSourceFileKey("");
+              setSourceFileName("");
               setRawText(SAMPLE_OUTLINE);
             }}
           >
@@ -196,21 +259,26 @@ export function OutlineBuilder({
           ) : (
             <>
               <span className="text-sm font-semibold text-navy">Chọn tệp đề cương từ máy tính (.DOCX, .PDF, .TXT)</span>
-              <span className="text-xs text-muted">hoặc dán nội dung đề cương vào ô bên dưới</span>
+              <span className="text-xs text-muted">Học sinh sẽ xem được nguyên file Word/PDF này trực tiếp trên web khi làm bài</span>
             </>
           )}
           <input
             type="file"
             className="hidden"
             accept=".docx,.pdf,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              const f = e.target.files?.[0] ?? null;
+              setFile(f);
+              setSourceFileKey("");
+              setSourceFileName(f?.name ?? "");
+            }}
           />
         </label>
 
-        <Field label="Hoặc dán / chỉnh sửa trực tiếp nội dung đề cương" htmlFor="outline-raw">
+        <Field label="Hoặc dán / chỉnh sửa trực tiếp nội dung đề cương (tùy chọn nếu đã chọn file Word/PDF)" htmlFor="outline-raw">
           <Textarea
             id="outline-raw"
-            rows={6}
+            rows={5}
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
             placeholder="Dán nội dung đề cương (các phần I, II, Câu 1, Câu 2...) nếu bạn không tải tệp..."
@@ -218,22 +286,50 @@ export function OutlineBuilder({
         </Field>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" size="lg" disabled={parsing} onClick={handleAnalyze}>
+          <Button type="button" size="lg" disabled={parsing || uploadingManual} onClick={handleAnalyze}>
             {parsing ? <Loader2 className="animate-spin" /> : <Sparkles />}
             {parsing ? "AI đang đọc đề cương & sinh form..." : "AI phân tích & tạo Form câu hỏi"}
           </Button>
+          <Button type="button" variant="outline" size="lg" disabled={parsing || uploadingManual} onClick={handleStartManual}>
+            {uploadingManual ? <Loader2 className="animate-spin" /> : <PlusCircle />}
+            {uploadingManual ? "Đang tải tệp..." : "Tạo câu hỏi thủ công"}
+          </Button>
           {file && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setFile(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setFile(null);
+                setSourceFileKey("");
+                setSourceFileName("");
+              }}
+            >
               Bỏ tệp đã chọn
             </Button>
           )}
         </div>
       </Card>
 
-      {/* Step 2: Review & Edit Generated Form */}
+      {/* Step 2: Review, Live Preview Original Word File (Left) + Edit/Add Questions (Right) */}
       {questions.length > 0 && (
         <ActionForm
           action={createOutlineAction}
+          validate={() => {
+            const errs: Record<string, string> = {};
+            if (!isStudent && selectedClassIds.length === 0) {
+              errs.classIds = "Vui lòng chọn ít nhất một lớp để giao đề cương.";
+            }
+            if (title.trim().length < 3) errs.title = "Tiêu đề đề cương tối thiểu 3 ký tự.";
+            questions.forEach((q, idx) => {
+              if (q.prompt.trim().length < 4) {
+                errs[`question_${idx}`] = `Câu ${idx + 1}: Nội dung câu hỏi cần tối thiểu 4 ký tự.`;
+              } else if (q.type === "MULTIPLE_CHOICE" && (!q.options || q.options.filter((o) => o.trim()).length < 2)) {
+                errs[`question_${idx}`] = `Câu ${idx + 1}: Câu trắc nghiệm cần ít nhất 2 phương án trả lời.`;
+              }
+            });
+            return errs;
+          }}
           onSuccess={(s) => {
             const count = Number(s.data?.count ?? 1);
             const firstId = String(s.data?.id ?? "");
@@ -254,27 +350,46 @@ export function OutlineBuilder({
                 <input key={cid} type="hidden" name="classIds" value={cid} />
               ))}
 
+              {/* Assignment Info & Class Multi-Select Card */}
               <Card className="p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="eyebrow">Bước 2 · Chọn lớp giảng dạy & Thông tin tiết học</p>
-                    <h2 className="mt-1 text-xl font-semibold text-navy">Thông tin giao bài & Form câu hỏi AI tạo ra</h2>
+                    <p className="eyebrow">Bước 2 · Chọn lớp giảng dạy & Soạn câu hỏi</p>
+                    <h2 className="mt-1 text-xl font-semibold text-navy">Thông tin giao bài & Form câu hỏi</h2>
                   </div>
-                  <Badge tone={generatedSource === "AI" ? "purple" : "orange"}>
-                    <Sparkles /> {generatedSource === "AI" ? "Tạo bởi AI LitVibe" : "Tách tự động từ đề cương"} ({questions.length} câu)
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasOutlinePreview && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowDocPreview((v) => !v)}
+                      >
+                        {showDocPreview ? <EyeOff /> : <Eye />}
+                        {showDocPreview ? "Ẩn xem trước file" : "Hiện file đề cương bên trái"}
+                      </Button>
+                    )}
+                    <Badge tone={generatedSource === "AI" ? "purple" : generatedSource === "MANUAL" ? "blue" : "orange"}>
+                      <Sparkles />{" "}
+                      {generatedSource === "AI"
+                        ? "Tạo bởi AI LitVibe"
+                        : generatedSource === "MANUAL"
+                          ? "Tự tạo câu hỏi"
+                          : "Tách tự động từ đề cương"}{" "}
+                      ({questions.length} câu)
+                    </Badge>
+                  </div>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
-                  <Field label="Tiêu đề đề cương soạn bài" htmlFor="ol-title" error={state.errors?.title}>
-                    <Input id="ol-title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+                  <Field label="Tiêu đề đề cương soạn bài" htmlFor="ol-title" required error={state.errors?.title}>
+                    <Input id="ol-title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} required minLength={3} maxLength={160} />
                   </Field>
                   <Field label="Tiết học / Bài học môn Ngữ văn" htmlFor="ol-period" hint="Ví dụ: Tiết 16 – Bài 2: Vẻ đẹp cổ điển">
                     <Input id="ol-period" name="lessonPeriod" value={lessonPeriod} onChange={(e) => setLessonPeriod(e.target.value)} placeholder="Tiết ... – Bài ..." />
                   </Field>
                 </div>
 
-                {/* Multi-class selector for Teacher (assigned classes only) and Admin (all classes) */}
                 {isStudent ? (
                   <div className="grid gap-4 md:grid-cols-3">
                     <Field label="Lớp của bạn">
@@ -406,107 +521,166 @@ export function OutlineBuilder({
                 </Field>
               </Card>
 
-              {/* Editable Questions List */}
-              <Card className="p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-lg font-semibold text-navy">Danh sách câu hỏi trong Form ({questions.length})</h3>
-                  <Button type="button" variant="outline" size="sm" onClick={addQuestion}>
-                    <Plus /> Thêm câu hỏi
-                  </Button>
-                </div>
+              {/* Split View while Editing Questions: Original Word/PDF Outline (Left) + Question Builder (Right) */}
+              <div className={cn("grid gap-6 items-start", hasOutlinePreview && showDocPreview && "lg:grid-cols-[1fr_1.05fr]")}>
+                {hasOutlinePreview && showDocPreview && (
+                  <div className="lg:sticky lg:top-20">
+                    <OutlineDocViewer
+                      localFile={file}
+                      fileUrl={sourceFileKey ? `/api/files/${sourceFileKey}` : null}
+                      fileName={sourceFileName || file?.name}
+                      rawText={rawText}
+                    />
+                  </div>
+                )}
 
-                <div className="space-y-4">
-                  {questions.map((q, idx) => (
-                    <div key={q.id} className="rounded-xl border border-line bg-paper p-4 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wider text-orange-700">Câu {idx + 1}</span>
-                        <div className="flex items-center gap-3">
-                          <Checkbox
-                            checked={q.required}
-                            onChange={(e) => updateQuestion(idx, { required: e.target.checked })}
-                            label={<span className="text-xs">Bắt buộc</span>}
-                          />
-                          {questions.length > 1 && (
+                <Card className="p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
+                    <div>
+                      <h3 className="text-lg font-semibold text-navy">Danh sách câu hỏi trong Form ({questions.length})</h3>
+                      <p className="text-xs text-muted">Xem đối chiếu đề cương bên trái và thêm/chỉnh sửa câu hỏi bên phải.</p>
+                    </div>
+                    <Button type="button" variant="accent" size="sm" onClick={() => addQuestion("LONG_TEXT")}>
+                      <Plus /> Tạo câu hỏi mới
+                    </Button>
+                  </div>
+
+                  <div className="space-y-4">
+                    {questions.map((q, idx) => {
+                      const qErr = state.errors?.[`question_${idx}`];
+                      return (
+                      <div
+                        key={q.id}
+                        data-field={`question_${idx}`}
+                        className={cn(
+                          "rounded-xl border bg-paper p-4 space-y-3",
+                          qErr ? "border-rose bg-rose/[0.03]" : "border-line",
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold uppercase tracking-wider text-orange-700">Câu {idx + 1}</span>
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              checked={q.required}
+                              onChange={(e) => updateQuestion(idx, { required: e.target.checked })}
+                              label={<span className="text-xs">Bắt buộc</span>}
+                            />
                             <button
                               type="button"
-                              onClick={() => setQuestions((p) => p.filter((_, i) => i !== idx))}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-rose hover:underline"
+                              disabled={idx === 0}
+                              onClick={() => moveQuestion(idx, -1)}
+                              className="rounded p-1 text-muted hover:bg-white hover:text-navy disabled:opacity-30"
+                              title="Đưa lên"
                             >
-                              <Trash2 className="size-3.5" /> Xóa
+                              <ArrowUp className="size-3.5" />
                             </button>
-                          )}
+                            <button
+                              type="button"
+                              disabled={idx === questions.length - 1}
+                              onClick={() => moveQuestion(idx, 1)}
+                              className="rounded p-1 text-muted hover:bg-white hover:text-navy disabled:opacity-30"
+                              title="Đưa xuống"
+                            >
+                              <ArrowDown className="size-3.5" />
+                            </button>
+                            {questions.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setQuestions((p) => p.filter((_, i) => i !== idx))}
+                                className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-xs font-medium text-rose hover:bg-rose/10"
+                              >
+                                <Trash2 className="size-3.5" /> Xóa
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
 
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <Input
-                          value={q.section}
-                          onChange={(e) => updateQuestion(idx, { section: e.target.value })}
-                          placeholder="Tên phần (VD: I. Tìm hiểu chung)"
-                        />
-                        <Select
-                          value={q.type}
-                          onChange={(e) => {
-                            const nextType = e.target.value as PrepQuestionType;
-                            updateQuestion(idx, {
-                              type: nextType,
-                              options: nextType === "MULTIPLE_CHOICE" ? q.options ?? ["Phương án A", "Phương án B", "Phương án C", "Phương án D"] : undefined,
-                            });
-                          }}
-                        >
-                          {PREP_QUESTION_TYPES.map((t) => (
-                            <option key={t} value={t}>{PREP_QUESTION_TYPE_LABELS[t]}</option>
-                          ))}
-                        </Select>
-                      </div>
-
-                      <Textarea
-                        rows={2}
-                        value={q.prompt}
-                        onChange={(e) => updateQuestion(idx, { prompt: e.target.value })}
-                        placeholder="Nội dung câu hỏi theo đề cương..."
-                      />
-
-                      {q.type === "MULTIPLE_CHOICE" && (
-                        <div className="space-y-2 rounded-lg border border-line bg-white p-3">
-                          <p className="text-xs font-semibold text-navy">Các phương án lựa chọn (mỗi dòng 1 phương án):</p>
-                          <Textarea
-                            rows={4}
-                            value={(q.options ?? []).join("\n")}
-                            onChange={(e) =>
-                              updateQuestion(idx, {
-                                options: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean),
-                              })
-                            }
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Input
+                            value={q.section}
+                            onChange={(e) => updateQuestion(idx, { section: e.target.value })}
+                            placeholder="Tên phần (VD: I. Tìm hiểu chung)"
                           />
+                          <Select
+                            value={q.type}
+                            onChange={(e) => {
+                              const nextType = e.target.value as PrepQuestionType;
+                              updateQuestion(idx, {
+                                type: nextType,
+                                options: nextType === "MULTIPLE_CHOICE" ? q.options ?? ["Phương án A", "Phương án B", "Phương án C", "Phương án D"] : undefined,
+                              });
+                            }}
+                          >
+                            {PREP_QUESTION_TYPES.map((t) => (
+                              <option key={t} value={t}>{PREP_QUESTION_TYPE_LABELS[t]}</option>
+                            ))}
+                          </Select>
                         </div>
-                      )}
 
-                      <Input
-                        value={q.hint ?? ""}
-                        onChange={(e) => updateQuestion(idx, { hint: e.target.value })}
-                        placeholder="Gợi ý định hướng cho học sinh (tùy chọn)..."
-                        className="text-xs"
-                      />
-                    </div>
-                  ))}
-                </div>
+                        <Textarea
+                          rows={2}
+                          value={q.prompt}
+                          onChange={(e) => updateQuestion(idx, { prompt: e.target.value })}
+                          placeholder="Nhập nội dung câu hỏi theo đề cương..."
+                        />
 
-                <div className="flex justify-end border-t border-line pt-4">
-                  <SubmitButton
-                    size="lg"
-                    disabled={!isStudent && selectedClassIds.length === 0}
-                    pendingText="Đang lưu & giao bài..."
-                  >
-                    <Save />{" "}
-                    {isStudent
-                      ? "Lưu đề cương & Bắt đầu soạn bài ngay"
-                      : selectedClassIds.length > 1
-                        ? `Lưu & Giao form cho ${selectedClassIds.length} lớp`
-                        : "Lưu & Giao form soạn bài cho lớp"}
-                  </SubmitButton>
-                </div>
-              </Card>
+                        {q.type === "MULTIPLE_CHOICE" && (
+                          <div className="space-y-2 rounded-lg border border-line bg-white p-3">
+                            <p className="text-xs font-semibold text-navy">Các phương án lựa chọn (mỗi dòng 1 phương án):</p>
+                            <Textarea
+                              rows={4}
+                              value={(q.options ?? []).join("\n")}
+                              onChange={(e) =>
+                                updateQuestion(idx, {
+                                  options: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean),
+                                })
+                              }
+                            />
+                          </div>
+                        )}
+
+                        <Input
+                          value={q.hint ?? ""}
+                          onChange={(e) => updateQuestion(idx, { hint: e.target.value })}
+                          placeholder="Gợi ý định hướng cho học sinh (tùy chọn)..."
+                          className="text-xs"
+                        />
+                        <FieldError message={qErr} />
+                      </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Quick-Add Question Bar at bottom of list */}
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-navy-200 bg-paper/70 p-3.5">
+                    <span className="mr-1 text-xs font-semibold text-navy">Thêm câu hỏi mới:</span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("LONG_TEXT")}>
+                      <Plus /> Câu tự luận
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("SHORT_TEXT")}>
+                      <Plus /> Trả lời ngắn
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("MULTIPLE_CHOICE")}>
+                      <Plus /> Trắc nghiệm
+                    </Button>
+                  </div>
+
+                  <div className="flex justify-end border-t border-line pt-4">
+                    <SubmitButton
+                      size="lg"
+                      disabled={!isStudent && selectedClassIds.length === 0}
+                      pendingText="Đang lưu & giao bài..."
+                    >
+                      <Save />{" "}
+                      {isStudent
+                        ? "Lưu đề cương & Bắt đầu soạn bài ngay"
+                        : selectedClassIds.length > 1
+                          ? `Lưu & Giao form cho ${selectedClassIds.length} lớp`
+                          : "Lưu & Giao form soạn bài cho lớp"}
+                    </SubmitButton>
+                  </div>
+                </Card>
+              </div>
             </>
           )}
         </ActionForm>

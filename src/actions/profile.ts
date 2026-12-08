@@ -55,10 +55,11 @@ export async function updateProfileAction(_prev: ActionState, formData: FormData
 const passwordSchema = z
   .object({
     currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại"),
-    newPassword: z.string().min(8, "Mật khẩu mới tối thiểu 8 ký tự").max(72),
-    confirmPassword: z.string(),
+    newPassword: z.string().min(8, "Mật khẩu mới tối thiểu 8 ký tự").max(72, "Mật khẩu tối đa 72 ký tự"),
+    confirmPassword: z.string().min(1, "Nhập lại mật khẩu mới"),
   })
-  .refine((d) => d.newPassword === d.confirmPassword, { path: ["confirmPassword"], message: "Mật khẩu xác nhận không khớp" });
+  .refine((d) => d.newPassword === d.confirmPassword, { path: ["confirmPassword"], message: "Mật khẩu xác nhận không khớp" })
+  .refine((d) => d.newPassword !== d.currentPassword, { path: ["newPassword"], message: "Mật khẩu mới phải khác mật khẩu hiện tại" });
 
 export async function changePasswordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {

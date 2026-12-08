@@ -158,15 +158,15 @@ export function NotebookClient({ ideas }: { ideas: IdeaItem[] }) {
           {(s) => (
             <>
               {editing && <input type="hidden" name="id" value={editing.id} />}
-              <Field label="Tiêu đề ý tưởng" htmlFor="idea-title" error={s.errors?.title}>
-                <Input id="idea-title" name="title" defaultValue={editing?.title ?? ""} placeholder="Ví dụ: Góc sân trường sau cơn mưa..." required />
+              <Field label="Tiêu đề ý tưởng" htmlFor="idea-title" required error={s.errors?.title}>
+                <Input id="idea-title" name="title" defaultValue={editing?.title ?? ""} placeholder="Ví dụ: Góc sân trường sau cơn mưa..." required minLength={2} maxLength={160} />
               </Field>
-              <Field label="Nội dung, từ khóa, chi tiết muốn giữ lại" htmlFor="idea-content" error={s.errors?.content}>
-                <Textarea id="idea-content" name="content" rows={6} defaultValue={editing?.content ?? ""} placeholder="Viết tự do mọi ý nghĩ chợt lóe lên..." required />
+              <Field label="Nội dung, từ khóa, chi tiết muốn giữ lại" htmlFor="idea-content" required error={s.errors?.content}>
+                <Textarea id="idea-content" name="content" rows={6} defaultValue={editing?.content ?? ""} placeholder="Viết tự do mọi ý nghĩ chợt lóe lên..." required minLength={5} maxLength={6000} />
               </Field>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Thẻ (phân cách bằng dấu phẩy)" htmlFor="idea-tags">
-                  <Input id="idea-tags" name="tags" defaultValue={editing?.tags ?? ""} placeholder="tản văn, mùa thu, lớp 8" />
+                <Field label="Thẻ (phân cách bằng dấu phẩy)" htmlFor="idea-tags" error={s.errors?.tags}>
+                  <Input id="idea-tags" name="tags" defaultValue={editing?.tags ?? ""} maxLength={200} placeholder="tản văn, mùa thu, lớp 8" />
                 </Field>
                 <Field label="Màu giấy ghi chú" htmlFor="idea-color">
                   <Select id="idea-color" name="color" defaultValue={editing?.color ?? "cream"}>

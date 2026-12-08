@@ -6,10 +6,10 @@ import { FileText, Loader2, Plus, Save, Trash2, Upload } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Field, FieldError, Input, Select, Textarea } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/client";
 import { LITERARY_GENRES, MATERIAL_TYPES, MATERIAL_TYPE_LABELS } from "@/lib/constants";
-import { formatBytes } from "@/lib/utils";
+import { formatBytes, toEmbedUrl } from "@/lib/utils";
 import { createExerciseAction, saveMaterialAction } from "@/actions/teacher";
 
 type Category = { id: string; name: string };
@@ -63,7 +63,22 @@ export function MaterialForm({ categories, initial }: { categories: Category[]; 
   }
 
   return (
-    <ActionForm action={saveMaterialAction} redirectTo="/teacher/materials" className="grid gap-6 lg:grid-cols-[1.5fr_0.9fr]">
+    <ActionForm
+      action={saveMaterialAction}
+      redirectTo="/teacher/materials"
+      validate={(fd) => {
+        const errs: Record<string, string> = {};
+        const type = String(fd.get("type") ?? "");
+        const videoUrl = String(fd.get("videoUrl") ?? "").trim();
+        if (type === "VIDEO" && !videoUrl) {
+          errs.videoUrl = "Học liệu loại Video bài giảng cần nhập đường dẫn YouTube hoặc Vimeo.";
+        } else if (videoUrl && !toEmbedUrl(videoUrl)) {
+          errs.videoUrl = "Chỉ hỗ trợ đường dẫn YouTube (youtube.com / youtu.be) hoặc Vimeo.";
+        }
+        return errs;
+      }}
+      className="grid gap-6 lg:grid-cols-[1.5fr_0.9fr]"
+    >
       {(s) => (
         <>
           {initial?.id && <input type="hidden" name="id" value={initial.id} />}
@@ -72,28 +87,28 @@ export function MaterialForm({ categories, initial }: { categories: Category[]; 
           <input type="hidden" name="fileSize" value={fileSize} />
 
           <Card className="p-6 space-y-4">
-            <Field label="Tiêu đề học liệu" htmlFor="m-title" error={s.errors?.title}>
-              <Input id="m-title" name="title" defaultValue={initial?.title ?? ""} required />
+            <Field label="Tiêu đề học liệu" htmlFor="m-title" required error={s.errors?.title}>
+              <Input id="m-title" name="title" defaultValue={initial?.title ?? ""} required minLength={3} maxLength={180} />
             </Field>
-            <Field label="Mô tả tóm tắt" htmlFor="m-summary" error={s.errors?.summary}>
-              <Textarea id="m-summary" name="summary" rows={2} defaultValue={initial?.summary ?? ""} required />
+            <Field label="Mô tả tóm tắt" htmlFor="m-summary" required error={s.errors?.summary}>
+              <Textarea id="m-summary" name="summary" rows={2} defaultValue={initial?.summary ?? ""} required minLength={10} maxLength={500} />
             </Field>
-            <Field label="Nội dung học liệu (hỗ trợ # tiêu đề, **đậm**, *nghiêng*, > trích dẫn, - danh sách)" htmlFor="m-content" error={s.errors?.content}>
-              <Textarea id="m-content" name="content" rows={14} defaultValue={initial?.content ?? ""} required />
+            <Field label="Nội dung học liệu (hỗ trợ # tiêu đề, **đậm**, *nghiêng*, > trích dẫn, - danh sách)" htmlFor="m-content" required error={s.errors?.content}>
+              <Textarea id="m-content" name="content" rows={14} defaultValue={initial?.content ?? ""} required minLength={20} maxLength={60000} />
             </Field>
           </Card>
 
           <Card className="h-fit p-6 space-y-4">
             <h3 className="text-lg font-semibold text-navy">Phân loại & Đính kèm</h3>
-            <Field label="Loại học liệu" htmlFor="m-type">
-              <Select id="m-type" name="type" defaultValue={initial?.type ?? "LESSON"}>
+            <Field label="Loại học liệu" htmlFor="m-type" required>
+              <Select id="m-type" name="type" defaultValue={initial?.type ?? "LESSON"} required>
                 {MATERIAL_TYPES.map((t) => (
                   <option key={t} value={t}>{MATERIAL_TYPE_LABELS[t]}</option>
                 ))}
               </Select>
             </Field>
-            <Field label="Bài học / Chủ đề" htmlFor="m-cat" error={s.errors?.categoryId}>
-              <Select id="m-cat" name="categoryId" defaultValue={initial?.categoryId ?? categories[0]?.id ?? ""}>
+            <Field label="Bài học / Chủ đề" htmlFor="m-cat" required error={s.errors?.categoryId}>
+              <Select id="m-cat" name="categoryId" defaultValue={initial?.categoryId ?? categories[0]?.id ?? ""} required>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -107,11 +122,11 @@ export function MaterialForm({ categories, initial }: { categories: Category[]; 
                 ))}
               </Select>
             </Field>
-            <Field label="Tác giả tác phẩm" htmlFor="m-author">
-              <Input id="m-author" name="workAuthor" defaultValue={initial?.workAuthor ?? ""} placeholder="VD: Nguyễn Khuyến, Trần Quốc Tuấn..." />
+            <Field label="Tác giả tác phẩm" htmlFor="m-author" error={s.errors?.workAuthor}>
+              <Input id="m-author" name="workAuthor" defaultValue={initial?.workAuthor ?? ""} maxLength={100} placeholder="VD: Nguyễn Khuyến, Trần Quốc Tuấn..." />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Thời lượng (phút)" htmlFor="m-dur">
+              <Field label="Thời lượng (phút)" htmlFor="m-dur" error={s.errors?.durationMinutes}>
                 <Input id="m-dur" name="durationMinutes" type="number" min={1} max={240} defaultValue={initial?.durationMinutes ?? "20"} />
               </Field>
               <Field label="Trạng thái" htmlFor="m-status">
@@ -121,8 +136,8 @@ export function MaterialForm({ categories, initial }: { categories: Category[]; 
                 </Select>
               </Field>
             </div>
-            <Field label="Đường dẫn Video bài giảng (YouTube / Vimeo)" htmlFor="m-video">
-              <Input id="m-video" name="videoUrl" defaultValue={initial?.videoUrl ?? ""} placeholder="https://www.youtube.com/watch?v=..." />
+            <Field label="Đường dẫn Video bài giảng (YouTube / Vimeo)" htmlFor="m-video" error={s.errors?.videoUrl}>
+              <Input id="m-video" name="videoUrl" type="url" defaultValue={initial?.videoUrl ?? ""} maxLength={300} placeholder="https://www.youtube.com/watch?v=..." />
             </Field>
 
             <div className="rounded-xl border border-line bg-paper p-3.5 space-y-2">
@@ -174,6 +189,37 @@ export function AddExerciseForm({ materialId }: { materialId: string }) {
       <ActionForm
         action={createExerciseAction}
         resetOnSuccess
+        validate={(fd) => {
+          const errs: Record<string, string> = {};
+          const k = String(fd.get("kind") ?? "QUIZ");
+          if (k === "ESSAY") {
+            const p = String(fd.get("essayPrompt") ?? "").trim();
+            if (p.length < 10) errs.essayPrompt = "Đề bài tự luận cần tối thiểu 10 ký tự.";
+          } else {
+            const active = questions.filter((q) => q.question.trim().length > 0);
+            if (active.length === 0) {
+              errs.questionsJson = "Vui lòng nhập nội dung cho ít nhất 1 câu hỏi trắc nghiệm.";
+            } else {
+              for (let i = 0; i < questions.length; i++) {
+                const q = questions[i];
+                if (q.question.trim().length < 4) {
+                  errs.questionsJson = `Câu hỏi ${i + 1}: cần nhập tối thiểu 4 ký tự.`;
+                  break;
+                }
+                const nonEmpty = q.options.filter((o) => o.trim().length > 0);
+                if (nonEmpty.length < 2) {
+                  errs.questionsJson = `Câu hỏi ${i + 1}: cần nhập ít nhất 2 phương án trả lời.`;
+                  break;
+                }
+                if (!q.options[q.answer]?.trim()) {
+                  errs.questionsJson = `Câu hỏi ${i + 1}: đáp án đúng đang trỏ vào phương án trống.`;
+                  break;
+                }
+              }
+            }
+          }
+          return errs;
+        }}
         onSuccess={() => setQuestions([{ question: "", options: ["", "", "", ""], answer: 0, explain: "" }])}
         className="mt-4 space-y-4"
       >
@@ -183,8 +229,8 @@ export function AddExerciseForm({ materialId }: { materialId: string }) {
             <input type="hidden" name="questionsJson" value={JSON.stringify(questions.filter((q) => q.question.trim()))} />
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Tên bài tập" htmlFor="ex-title" error={s.errors?.title}>
-                <Input id="ex-title" name="title" placeholder="VD: Kiểm tra đọc hiểu 3 phút" required />
+              <Field label="Tên bài tập" htmlFor="ex-title" required error={s.errors?.title}>
+                <Input id="ex-title" name="title" placeholder="VD: Kiểm tra đọc hiểu 3 phút" required minLength={3} maxLength={160} />
               </Field>
               <Field label="Hình thức" htmlFor="ex-kind">
                 <Select id="ex-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value as "QUIZ" | "ESSAY")}>
@@ -194,15 +240,16 @@ export function AddExerciseForm({ materialId }: { materialId: string }) {
               </Field>
             </div>
             <Field label="Mô tả ngắn" htmlFor="ex-desc">
-              <Input id="ex-desc" name="description" placeholder="Hướng dẫn nhanh cho học sinh..." />
+              <Input id="ex-desc" name="description" maxLength={300} placeholder="Hướng dẫn nhanh cho học sinh..." />
             </Field>
 
             {kind === "ESSAY" ? (
-              <Field label="Đề bài luyện viết" htmlFor="ex-prompt" error={s.errors?.essayPrompt}>
-                <Textarea id="ex-prompt" name="essayPrompt" rows={3} placeholder="Nhập yêu cầu viết đoạn văn/cảm nhận..." />
+              <Field label="Đề bài luyện viết" htmlFor="ex-prompt" required error={s.errors?.essayPrompt}>
+                <Textarea id="ex-prompt" name="essayPrompt" rows={3} required minLength={10} maxLength={1500} placeholder="Nhập yêu cầu viết đoạn văn/cảm nhận..." />
               </Field>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-4" data-field="questionsJson">
+                <FieldError message={s.errors?.questionsJson} />
                 {questions.map((q, idx) => (
                   <div key={idx} className="rounded-xl border border-line bg-paper p-4 space-y-3">
                     <div className="flex items-center justify-between">

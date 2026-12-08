@@ -8,7 +8,7 @@ import { assertUser } from "@/lib/auth";
 import { logModeration } from "@/lib/services";
 import { deleteStoredFile } from "@/lib/storage";
 import { fail, handleActionError, success, type ActionState } from "@/lib/action-utils";
-import { DEFAULT_SETTINGS, ROLES, type SettingKey } from "@/lib/constants";
+import { ROLES, type SettingKey } from "@/lib/constants";
 import { slugify } from "@/lib/utils";
 
 // ───────────────────── 1. Users ─────────────────────
@@ -26,7 +26,14 @@ export async function createUserAction(_prev: ActionState, formData: FormData): 
     const admin = await assertUser(["ADMIN"]);
     const data = createUserSchema.parse(Object.fromEntries(formData));
     const exists = await prisma.user.findFirst({ where: { OR: [{ email: data.email }, { username: data.username }] } });
-    if (exists) return fail("Email hoặc tên đăng nhập đã tồn tại.");
+    if (exists) {
+      return fail(
+        "Email hoặc tên đăng nhập đã tồn tại.",
+        exists.email === data.email
+          ? { email: "Email này đã được sử dụng." }
+          : { username: "Tên đăng nhập này đã được sử dụng." },
+      );
+    }
 
     const role = await prisma.role.findUniqueOrThrow({ where: { key: data.roleKey } });
     const created = await prisma.user.create({
@@ -49,33 +56,38 @@ export async function createUserAction(_prev: ActionState, formData: FormData): 
   }
 }
 
-export async function updateUserAdminAction(formData: FormData) {
-  const admin = await assertUser(["ADMIN"]);
-  const userId = String(formData.get("userId") ?? "");
-  const roleKey = String(formData.get("roleKey") ?? "");
-  const classId = String(formData.get("classId") ?? "");
-  const status = String(formData.get("status") ?? "ACTIVE");
+export async function updateUserAdminAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const admin = await assertUser(["ADMIN"]);
+    const userId = String(formData.get("userId") ?? "");
+    const roleKey = String(formData.get("roleKey") ?? "");
+    const classId = String(formData.get("classId") ?? "");
+    const status = String(formData.get("status") ?? "ACTIVE");
 
-  const target = await prisma.user.findUnique({ where: { id: userId } });
-  if (!target) return;
-  if (target.id === admin.id && (status !== "ACTIVE" || roleKey !== "ADMIN")) {
-    return; // Prevent admin locking themselves out
+    const target = await prisma.user.findUnique({ where: { id: userId } });
+    if (!target) return fail("Không tìm thấy tài khoản.");
+    if (target.id === admin.id && (status !== "ACTIVE" || roleKey !== "ADMIN")) {
+      return fail("Không thể tự khóa hoặc hạ quyền tài khoản Quản trị viên đang đăng nhập.");
+    }
+
+    const role = await prisma.role.findUnique({ where: { key: roleKey } });
+    if (!role) return fail("Vai trò không hợp lệ.");
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        roleId: role.id,
+        classId: roleKey === "STUDENT" && classId ? classId : null,
+        status: status === "LOCKED" ? "LOCKED" : "ACTIVE",
+      },
+    });
+    await logModeration(admin.id, "UPDATE_USER", "USER", userId, `role=${roleKey}, status=${status}`);
+    revalidatePath("/admin/users");
+    revalidatePath("/teacher/students");
+    return success(`Đã cập nhật tài khoản @${target.username}!`);
+  } catch (err) {
+    return handleActionError(err);
   }
-
-  const role = await prisma.role.findUnique({ where: { key: roleKey } });
-  if (!role) return;
-
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      roleId: role.id,
-      classId: roleKey === "STUDENT" && classId ? classId : null,
-      status: status === "LOCKED" ? "LOCKED" : "ACTIVE",
-    },
-  });
-  await logModeration(admin.id, "UPDATE_USER", "USER", userId, `role=${roleKey}, status=${status}`);
-  revalidatePath("/admin/users");
-  revalidatePath("/teacher/students");
 }
 
 export async function resetUserPasswordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -83,7 +95,12 @@ export async function resetUserPasswordAction(_prev: ActionState, formData: Form
     const admin = await assertUser(["ADMIN"]);
     const userId = String(formData.get("userId") ?? "");
     const newPassword = String(formData.get("newPassword") ?? "");
-    if (newPassword.length < 8) return fail("Mật khẩu mới tối thiểu 8 ký tự.");
+    if (newPassword.length < 8) {
+      return fail("Mật khẩu mới tối thiểu 8 ký tự.", { newPassword: "Tối thiểu 8 ký tự" });
+    }
+    if (newPassword.length > 72) {
+      return fail("Mật khẩu tối đa 72 ký tự.", { newPassword: "Tối đa 72 ký tự" });
+    }
     await prisma.user.update({
       where: { id: userId },
       data: { passwordHash: await bcrypt.hash(newPassword, 10) },
@@ -97,9 +114,9 @@ export async function resetUserPasswordAction(_prev: ActionState, formData: Form
 
 // ───────────────────── 2. Classes ─────────────────────
 const classSchema = z.object({
-  name: z.string().trim().min(2, "Nhập tên lớp (VD: 8A3)").max(30),
-  schoolYear: z.string().trim().min(4).max(20).default("2025-2026"),
-  joinCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,16}$/, "Mã lớp gồm 4–16 chữ hoa hoặc số"),
+  name: z.string().trim().min(2, "Tên lớp tối thiểu 2 ký tự (VD: 8A3)").max(30, "Tên lớp tối đa 30 ký tự"),
+  schoolYear: z.string().trim().regex(/^\d{4}-\d{4}$/, "Định dạng năm học dạng YYYY-YYYY (VD: 2025-2026)"),
+  joinCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,16}$/, "Mã lớp gồm 4–16 chữ hoa hoặc số, không khoảng trắng"),
   homeroomTeacherId: z.string().optional().default(""),
 });
 
@@ -108,7 +125,12 @@ export async function createClassAction(_prev: ActionState, formData: FormData):
     const admin = await assertUser(["ADMIN"]);
     const data = classSchema.parse(Object.fromEntries(formData));
     const conflict = await prisma.class.findFirst({ where: { OR: [{ name: data.name }, { joinCode: data.joinCode }] } });
-    if (conflict) return fail("Tên lớp hoặc mã tham gia đã tồn tại.");
+    if (conflict) {
+      return fail(
+        "Tên lớp hoặc mã tham gia đã tồn tại.",
+        conflict.name === data.name ? { name: "Tên lớp đã tồn tại." } : { joinCode: "Mã tham gia đã được lớp khác sử dụng." },
+      );
+    }
     const c = await prisma.class.create({
       data: {
         name: data.name,
@@ -129,29 +151,28 @@ export async function updateClassAction(_prev: ActionState, formData: FormData):
   try {
     const admin = await assertUser(["ADMIN"]);
     const id = String(formData.get("id") ?? "");
-    const name = String(formData.get("name") ?? "").trim();
-    const schoolYear = String(formData.get("schoolYear") ?? "").trim() || "2025-2026";
-    const homeroomTeacherId = String(formData.get("homeroomTeacherId") ?? "");
-    const joinCode = String(formData.get("joinCode") ?? "").trim().toUpperCase();
-
     if (!id) return fail("Không tìm thấy lớp học.");
-    if (name.length < 2 || name.length > 30) return fail("Tên lớp từ 2–30 ký tự.");
-    if (!/^[A-Z0-9]{4,16}$/.test(joinCode)) return fail("Mã lớp gồm 4–16 chữ hoa hoặc số.");
+    const data = classSchema.parse(Object.fromEntries(formData));
 
     const conflict = await prisma.class.findFirst({
-      where: { id: { not: id }, OR: [{ name }, { joinCode }] },
+      where: { id: { not: id }, OR: [{ name: data.name }, { joinCode: data.joinCode }] },
     });
-    if (conflict) return fail("Tên lớp hoặc mã tham gia đã thuộc về lớp khác.");
+    if (conflict) {
+      return fail(
+        "Tên lớp hoặc mã tham gia đã thuộc về lớp khác.",
+        conflict.name === data.name ? { name: "Trùng tên lớp khác." } : { joinCode: "Trùng mã lớp khác." },
+      );
+    }
 
     await prisma.class.update({
       where: { id },
-      data: { name, schoolYear, homeroomTeacherId: homeroomTeacherId || null, joinCode },
+      data: { name: data.name, schoolYear: data.schoolYear, homeroomTeacherId: data.homeroomTeacherId || null, joinCode: data.joinCode },
     });
-    await logModeration(admin.id, "UPDATE_CLASS", "CLASS", id, `${name} (${joinCode})`);
+    await logModeration(admin.id, "UPDATE_CLASS", "CLASS", id, `${data.name} (${data.joinCode})`);
     revalidatePath("/admin/classes");
     revalidatePath("/teacher");
     revalidatePath("/teacher/students");
-    return success(`Đã cập nhật thông tin lớp ${name}!`);
+    return success(`Đã cập nhật thông tin lớp ${data.name}!`);
   } catch (err) {
     return handleActionError(err);
   }
@@ -240,19 +261,36 @@ export async function deleteCategoryAction(formData: FormData) {
 }
 
 // ───────────────────── 4. System Settings ─────────────────────
+const settingsSchema = z.object({
+  siteName: z.string().trim().min(2, "Tên nền tảng tối thiểu 2 ký tự").max(60),
+  schoolName: z.string().trim().min(2, "Tên trường tối thiểu 2 ký tự").max(120),
+  announcement: z.string().trim().max(300, "Thông báo tối đa 300 ký tự").optional().default(""),
+  bannedWords: z.string().trim().max(2000, "Danh sách từ ngữ tối đa 2000 ký tự").optional().default(""),
+  maxImageMB: z.coerce.number().int().min(1, "Từ 1 đến 50 MB").max(50, "Từ 1 đến 50 MB"),
+  maxVideoMB: z.coerce.number().int().min(5, "Từ 5 đến 200 MB").max(200, "Từ 5 đến 200 MB"),
+  maxAudioMB: z.coerce.number().int().min(2, "Từ 2 đến 100 MB").max(100, "Từ 2 đến 100 MB"),
+  maxDocumentMB: z.coerce.number().int().min(1, "Từ 1 đến 50 MB").max(50, "Từ 1 đến 50 MB"),
+});
+
 export async function updateSettingsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const admin = await assertUser(["ADMIN"]);
-    const keys = Object.keys(DEFAULT_SETTINGS) as SettingKey[];
-    const checkboxKeys: SettingKey[] = ["allowRegistration", "commentPremoderation", "aiEnabled"];
+    const validated = settingsSchema.parse(Object.fromEntries(formData));
+    const values: Record<SettingKey, string> = {
+      siteName: validated.siteName,
+      schoolName: validated.schoolName,
+      announcement: validated.announcement,
+      bannedWords: validated.bannedWords,
+      maxImageMB: String(validated.maxImageMB),
+      maxVideoMB: String(validated.maxVideoMB),
+      maxAudioMB: String(validated.maxAudioMB),
+      maxDocumentMB: String(validated.maxDocumentMB),
+      allowRegistration: formData.get("allowRegistration") === "on" ? "true" : "false",
+      commentPremoderation: formData.get("commentPremoderation") === "on" ? "true" : "false",
+      aiEnabled: formData.get("aiEnabled") === "on" ? "true" : "false",
+    };
 
-    for (const key of keys) {
-      const val = checkboxKeys.includes(key)
-        ? formData.get(key) === "on"
-          ? "true"
-          : "false"
-        : String(formData.get(key) ?? DEFAULT_SETTINGS[key]).trim();
-
+    for (const [key, val] of Object.entries(values)) {
       await prisma.systemSetting.upsert({
         where: { key },
         update: { value: val },

@@ -130,13 +130,15 @@ export default async function TeacherPrepReviewPage({
                 ))}
               </Select>
             </Field>
-            <Field label="Nhận xét chi tiết gửi học sinh">
+            <Field label="Nhận xét chi tiết gửi học sinh" required>
               <Textarea
                 name="teacherFeedback"
                 rows={4}
                 defaultValue={submission.teacherFeedback ?? ""}
                 placeholder="Khen ngợi sự chuẩn bị bài của học sinh và lưu ý những ý cần bổ sung trước tiết học..."
                 required
+                minLength={3}
+                maxLength={3000}
               />
               <FormFieldError name="teacherFeedback" />
             </Field>

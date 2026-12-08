@@ -15,6 +15,7 @@ export async function POST(req: Request) {
     const formData = await req.formData();
     const file = formData.get("file");
     const pastedText = String(formData.get("rawText") ?? "").trim();
+    const mode = String(formData.get("mode") ?? "ai");
 
     let rawText = pastedText;
     let sourceFileKey: string | null = null;
@@ -24,10 +25,29 @@ export async function POST(req: Request) {
       const saved = await validateAndSave(file, "outlines", ["DOCUMENT"]);
       sourceFileKey = saved.storageKey;
       sourceFileName = saved.fileName;
-      const extracted = await extractOutlineText(file);
-      if (extracted) {
-        rawText = pastedText ? `${pastedText}\n\n${extracted}` : extracted;
+      try {
+        const extracted = await extractOutlineText(file);
+        if (extracted) {
+          rawText = pastedText ? `${pastedText}\n\n${extracted}` : extracted;
+        }
+      } catch (e) {
+        if (mode !== "upload") throw e;
       }
+    }
+
+    if (mode === "upload") {
+      if (!sourceFileKey && rawText.length < 10) {
+        return NextResponse.json(
+          { error: "Hãy chọn tệp đề cương (.DOCX, .PDF, .TXT) hoặc dán nội dung đề cương." },
+          { status: 400 },
+        );
+      }
+      return NextResponse.json({
+        ok: true,
+        sourceFileKey,
+        sourceFileName,
+        rawText: rawText || `Đề cương đính kèm: ${sourceFileName}`,
+      });
     }
 
     if (!rawText || rawText.length < 15) {

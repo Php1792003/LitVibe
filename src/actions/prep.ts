@@ -12,15 +12,49 @@ import { fail, handleActionError, success, type ActionState } from "@/lib/action
 import { PREP_QUESTION_TYPES } from "@/lib/constants";
 import type { PrepQuestion } from "@/lib/outline-ai";
 
-const questionItemSchema = z.object({
-  id: z.string().min(1),
-  section: z.string().trim().max(120).default("Nội dung soạn bài"),
-  prompt: z.string().trim().min(4, "Câu hỏi tối thiểu 4 ký tự").max(800),
-  type: z.enum(PREP_QUESTION_TYPES),
-  options: z.array(z.string().trim().min(1)).optional(),
-  hint: z.string().trim().max(300).optional(),
-  required: z.boolean().default(true),
-});
+const questionItemSchema = z
+  .object({
+    id: z.string().min(1),
+    section: z.string().trim().max(120).default("Nội dung soạn bài"),
+    prompt: z.string().trim().min(4, "Câu hỏi tối thiểu 4 ký tự").max(800),
+    type: z.enum(PREP_QUESTION_TYPES),
+    options: z.array(z.string().trim().min(1)).optional(),
+    hint: z.string().trim().max(300).optional(),
+    required: z.boolean().default(true),
+  })
+  .refine((q) => q.type !== "MULTIPLE_CHOICE" || (Array.isArray(q.options) && q.options.length >= 2), {
+    message: "Câu trắc nghiệm cần ít nhất 2 phương án trả lời.",
+  });
+
+function parseQuestionsJson(json: string): { ok: true; data: PrepQuestion[] } | { ok: false; error: string; errors: Record<string, string> } {
+  let rawList: unknown;
+  try {
+    rawList = JSON.parse(json);
+  } catch {
+    return { ok: false, error: "Dữ liệu danh sách câu hỏi không hợp lệ.", errors: { questionsJson: "Dữ liệu không hợp lệ." } };
+  }
+  if (!Array.isArray(rawList) || rawList.length === 0) {
+    return { ok: false, error: "Form cần có ít nhất 1 câu hỏi.", errors: { questionsJson: "Thêm ít nhất 1 câu hỏi." } };
+  }
+  if (rawList.length > 25) {
+    return { ok: false, error: "Mỗi đề cương tối đa 25 câu hỏi.", errors: { questionsJson: "Tối đa 25 câu hỏi." } };
+  }
+  const validated: PrepQuestion[] = [];
+  const errors: Record<string, string> = {};
+  for (let i = 0; i < rawList.length; i++) {
+    const res = questionItemSchema.safeParse(rawList[i]);
+    if (!res.success) {
+      const msg = res.error.issues[0]?.message ?? "Chưa hợp lệ";
+      errors[`question_${i}`] = `Câu ${i + 1}: ${msg}`;
+    } else {
+      validated.push(res.data);
+    }
+  }
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, error: Object.values(errors)[0], errors };
+  }
+  return { ok: true, data: validated };
+}
 
 const createOutlineSchema = z.object({
   title: z.string().trim().min(3, "Nhập tiêu đề đề cương").max(160),
@@ -28,7 +62,7 @@ const createOutlineSchema = z.object({
   description: z.string().trim().max(500).optional().default(""),
   assignedTeacherId: z.string().min(1, "Chọn giáo viên được phân công dạy tiết Ngữ văn này"),
   dueDate: z.string().optional().default(""),
-  rawText: z.string().trim().min(10, "Nội dung đề cương không được để trống").max(30000),
+  rawText: z.string().trim().max(30000).optional().default(""),
   sourceFileKey: z.string().optional().default(""),
   sourceFileName: z.string().optional().default(""),
   questionsJson: z.string().min(2),
@@ -72,16 +106,15 @@ export async function createOutlineAction(_prev: ActionState, formData: FormData
       }
     }
 
-    let parsedQuestions: PrepQuestion[];
-    try {
-      parsedQuestions = z.array(questionItemSchema).min(1, "Form cần ít nhất 1 câu hỏi").max(25).parse(JSON.parse(data.questionsJson));
-    } catch {
-      return fail("Danh sách câu hỏi chưa hợp lệ. Kiểm tra lại từng câu hỏi trước khi lưu.");
-    }
+    const parsedQ = parseQuestionsJson(data.questionsJson);
+    if (!parsedQ.ok) return fail(parsedQ.error, parsedQ.errors);
+    const parsedQuestions = parsedQ.data;
 
     const questionsStr = JSON.stringify(parsedQuestions);
     const dueDate = data.dueDate ? new Date(data.dueDate) : null;
     const createdIds: string[] = [];
+
+    const outlineRawText = data.rawText || (data.sourceFileName ? `Đề cương đính kèm: ${data.sourceFileName}` : data.title);
 
     for (const klass of classes) {
       const assignedTeacherId =
@@ -100,7 +133,7 @@ export async function createOutlineAction(_prev: ActionState, formData: FormData
           assignedTeacherId,
           createdById: user.id,
           dueDate,
-          rawText: data.rawText,
+          rawText: outlineRawText,
           sourceFileKey: data.sourceFileKey || null,
           sourceFileName: data.sourceFileName || null,
           questions: questionsStr,
@@ -237,6 +270,42 @@ export async function restoreOutlineAction(_prev: ActionState, formData: FormDat
     revalidatePath(`/teacher/prep/${outline.id}`);
     revalidatePath("/", "layout");
     return success(`Đã giao lại đề cương cho lớp ${outline.class.name}!`);
+  } catch (err) {
+    return handleActionError(err);
+  }
+}
+
+export async function updateOutlineQuestionsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const user = await assertUser(["TEACHER", "ADMIN"]);
+    const id = String(formData.get("id") ?? "");
+    const questionsJson = String(formData.get("questionsJson") ?? "[]");
+
+    const outline = await prisma.studyOutline.findUnique({ where: { id }, include: { class: true } });
+    if (!outline) return fail("Không tìm thấy đề cương.");
+    if (
+      user.role === "TEACHER" &&
+      outline.assignedTeacherId !== user.id &&
+      outline.createdById !== user.id &&
+      outline.class.homeroomTeacherId !== user.id
+    ) {
+      return fail("Bạn không có quyền chỉnh sửa câu hỏi của đề cương này.");
+    }
+
+    const parsedQ = parseQuestionsJson(questionsJson);
+    if (!parsedQ.ok) return fail(parsedQ.error, parsedQ.errors);
+    const parsedQuestions = parsedQ.data;
+
+    await prisma.studyOutline.update({
+      where: { id: outline.id },
+      data: { questions: JSON.stringify(parsedQuestions) },
+    });
+    await logModeration(user.id, "UPDATE_OUTLINE_QUESTIONS", "OUTLINE", outline.id, `Cập nhật ${parsedQuestions.length} câu hỏi`);
+
+    revalidatePath(`/teacher/prep/${outline.id}`);
+    revalidatePath(`/prep/${outline.id}`);
+    revalidatePath("/prep");
+    return success(`Đã lưu ${parsedQuestions.length} câu hỏi cho đề cương!`);
   } catch (err) {
     return handleActionError(err);
   }

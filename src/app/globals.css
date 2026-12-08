@@ -135,6 +135,22 @@
     font-weight: 600;
   }
   .prose-compact { @apply text-[15px] leading-7; font-family: var(--font-sans); }
+
+  /* Native Word (.docx) document preview styling */
+  .lv-docx-wrapper {
+    background: transparent !important;
+    padding: 4px !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .lv-docx-wrapper > section.lv-docx {
+    background: #ffffff !important;
+    box-shadow: 0 2px 14px rgb(23 45 76 / 0.14) !important;
+    border-radius: 6px;
+    margin-bottom: 0 !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

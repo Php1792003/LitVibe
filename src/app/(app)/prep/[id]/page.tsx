@@ -9,7 +9,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { PREP_STATUS_LABELS } from "@/lib/constants";
 import type { PrepQuestion } from "@/lib/outline-ai";
 import { formatDate } from "@/lib/utils";
-import { PrepAnswerForm } from "./prep-form";
+import { PrepSplitWorkspace } from "./prep-workspace";
 
 export default async function OutlineFillPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -51,7 +51,8 @@ export default async function OutlineFillPage({ params }: { params: Promise<{ id
   const teacherName = outline.assignedTeacher.profile?.displayName ?? outline.assignedTeacher.fullName;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 animate-fade-up">
+    <div className="space-y-5 animate-fade-up">
+      {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/prep" className={buttonClasses({ variant: "ghost", size: "sm" })}>
           <ArrowLeft /> Về danh sách đề cương
@@ -70,28 +71,32 @@ export default async function OutlineFillPage({ params }: { params: Promise<{ id
         </div>
       </div>
 
-      {/* Outline Masthead */}
-      <Card className="bg-paper p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="navy">Lớp {outline.class.name}</Badge>
-          {outline.lessonPeriod && <Badge tone="orange">{outline.lessonPeriod}</Badge>}
-          <Badge tone="outline"><Lock /> Bài soạn riêng tư</Badge>
-          {existing && (
-            <Badge tone={existing.status === "REVIEWED" ? "green" : "blue"}>
-              {PREP_STATUS_LABELS[existing.status] ?? existing.status}
-            </Badge>
-          )}
-        </div>
-        <h1 className="mt-3 text-3xl font-semibold text-navy">{outline.title}</h1>
-        {outline.description && <p className="mt-2 text-sm text-muted">{outline.description}</p>}
-        <div className="mt-4 flex flex-wrap gap-5 text-xs text-muted">
-          <span>Giáo viên phụ trách tiết Văn: <b className="text-navy">{teacherName}</b></span>
-          <span>Số câu hỏi: <b className="text-navy">{questions.length}</b></span>
-          {outline.dueDate && (
-            <span className="inline-flex items-center gap-1">
-              <Calendar className="size-3.5" /> Hạn nộp: {formatDate(outline.dueDate, true)}
-            </span>
-          )}
+      {/* Compact Editorial Header */}
+      <Card className="bg-paper px-6 py-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="navy">Lớp {outline.class.name}</Badge>
+              {outline.lessonPeriod && <Badge tone="orange">{outline.lessonPeriod}</Badge>}
+              <Badge tone="outline"><Lock /> Riêng tư</Badge>
+              {existing && (
+                <Badge tone={existing.status === "REVIEWED" ? "green" : "blue"}>
+                  {PREP_STATUS_LABELS[existing.status] ?? existing.status}
+                </Badge>
+              )}
+            </div>
+            <h1 className="mt-2 text-2xl font-semibold text-navy sm:text-3xl">{outline.title}</h1>
+            {outline.description && <p className="mt-1 text-sm text-muted">{outline.description}</p>}
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 text-xs text-muted lg:flex-col lg:items-end">
+            <span>GV dạy tiết Văn: <b className="text-navy">{teacherName}</b></span>
+            <span>Form trả lời: <b className="text-navy">{questions.length} câu hỏi</b></span>
+            {outline.dueDate && (
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="size-3.5" /> Hạn nộp: {formatDate(outline.dueDate, true)}
+              </span>
+            )}
+          </div>
         </div>
       </Card>
 
@@ -105,8 +110,12 @@ export default async function OutlineFillPage({ params }: { params: Promise<{ id
         </Card>
       )}
 
-      <PrepAnswerForm
+      {/* Split-Screen Workspace: Left = Full Word/PDF/Outline Document · Right = Answer Form */}
+      <PrepSplitWorkspace
         outlineId={outline.id}
+        fileUrl={outline.sourceFileKey ? `/api/files/${outline.sourceFileKey}` : null}
+        fileName={outline.sourceFileName}
+        rawText={outline.rawText}
         questions={questions}
         initialAnswers={initialAnswers}
         questionNotes={questionNotes}

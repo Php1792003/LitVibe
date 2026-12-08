@@ -30,8 +30,8 @@ export default async function AdminCategoriesPage() {
         <Card className="h-fit p-6">
           <h2 className="text-lg font-semibold text-navy">Thêm danh mục mới</h2>
           <ActionForm action={createCategoryAction} resetOnSuccess className="mt-4 space-y-4">
-            <Field label="Tên danh mục / bài học">
-              <Input name="name" placeholder="VD: Bài 6: Chân dung cuộc sống" required />
+            <Field label="Tên danh mục / bài học" required>
+              <Input name="name" placeholder="VD: Bài 6: Chân dung cuộc sống" required minLength={2} maxLength={120} />
               <FormFieldError name="name" />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -41,12 +41,14 @@ export default async function AdminCategoriesPage() {
                   <option value="TOPIC">Chủ đề mở rộng</option>
                 </Select>
               </Field>
-              <Field label="Thứ tự hiển thị">
-                <Input name="order" type="number" defaultValue={categories.length + 1} />
+              <Field label="Thứ tự hiển thị" required>
+                <Input name="order" type="number" min={0} max={999} defaultValue={categories.length + 1} required />
+                <FormFieldError name="order" />
               </Field>
             </div>
             <Field label="Mô tả ngắn">
-              <Textarea name="description" rows={2} placeholder="Khái quát nội dung kiến thức..." />
+              <Textarea name="description" rows={2} maxLength={300} placeholder="Khái quát nội dung kiến thức..." />
+              <FormFieldError name="description" />
             </Field>
             <SubmitButton className="w-full"><Plus /> Thêm danh mục</SubmitButton>
           </ActionForm>

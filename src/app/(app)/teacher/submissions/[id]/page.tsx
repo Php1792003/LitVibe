@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { ActionForm } from "@/components/action-form";
+import { ActionForm, FormFieldError } from "@/components/action-form";
 import { Avatar, Card } from "@/components/ui/card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -83,14 +83,16 @@ export default async function TeacherReviewDetailPage({ params }: { params: Prom
 
           <ActionForm action={reviewSubmissionAction} redirectTo="/teacher/submissions" className="mt-5 space-y-4">
             <input type="hidden" name="submissionId" value={submission.id} />
-            <Field label="Lời nhận xét / góp ý dành cho học sinh" htmlFor="rev-fb" hint="Bắt buộc khi yêu cầu chỉnh sửa hoặc từ chối.">
+            <Field label="Lời nhận xét / góp ý dành cho học sinh" htmlFor="rev-fb" hint="Bắt buộc tối thiểu 5 ký tự khi yêu cầu chỉnh sửa hoặc từ chối.">
               <Textarea
                 id="rev-fb"
                 name="feedback"
                 rows={5}
+                maxLength={2000}
                 defaultValue={submission.teacherFeedback ?? ""}
                 placeholder="Ghi nhận điểm sáng trong bài viết và gợi ý cụ thể để học sinh hoàn thiện..."
               />
+              <FormFieldError name="feedback" />
             </Field>
 
             <div className="rounded-xl border border-line bg-cream/60 p-3.5">
