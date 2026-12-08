@@ -26,7 +26,6 @@ const createOutlineSchema = z.object({
   title: z.string().trim().min(3, "Nhập tiêu đề đề cương").max(160),
   lessonPeriod: z.string().trim().max(120).optional().default(""),
   description: z.string().trim().max(500).optional().default(""),
-  classId: z.string().min(1, "Chọn lớp học"),
   assignedTeacherId: z.string().min(1, "Chọn giáo viên được phân công dạy tiết Ngữ văn này"),
   dueDate: z.string().optional().default(""),
   rawText: z.string().trim().min(10, "Nội dung đề cương không được để trống").max(30000),
@@ -41,17 +40,36 @@ export async function createOutlineAction(_prev: ActionState, formData: FormData
     const raw = Object.fromEntries(formData);
     const data = createOutlineSchema.parse(raw);
 
-    // Students may only create outlines for their own class
-    const effectiveClassId = user.role === "STUDENT" ? user.classId : data.classId;
-    if (!effectiveClassId) return fail("Tài khoản của bạn chưa được gán vào lớp học.");
+    // Collect selected class IDs (supports ticking multiple classes for Teacher/Admin)
+    let targetClassIds: string[] = [];
+    if (user.role === "STUDENT") {
+      if (!user.classId) return fail("Tài khoản của bạn chưa được gán vào lớp học.");
+      targetClassIds = [user.classId];
+    } else {
+      const fromArray = formData.getAll("classIds").map((v) => String(v).trim()).filter(Boolean);
+      const single = String(formData.get("classId") ?? "").trim();
+      targetClassIds = Array.from(new Set(fromArray.length > 0 ? fromArray : single ? [single] : []));
+      if (targetClassIds.length === 0) {
+        return fail("Vui lòng chọn ít nhất một lớp để giao đề cương.", { classIds: "Chọn ít nhất 1 lớp." });
+      }
+    }
 
-    const [klass, teacher] = await Promise.all([
-      prisma.class.findUnique({ where: { id: effectiveClassId } }),
+    const [classes, teacher] = await Promise.all([
+      prisma.class.findMany({ where: { id: { in: targetClassIds } }, orderBy: { name: "asc" } }),
       prisma.user.findUnique({ where: { id: data.assignedTeacherId }, include: { role: true } }),
     ]);
-    if (!klass) return fail("Không tìm thấy lớp học đã chọn.");
+
+    if (classes.length === 0) return fail("Không tìm thấy lớp học đã chọn.");
     if (!teacher || (teacher.role.key !== "TEACHER" && teacher.role.key !== "ADMIN")) {
       return fail("Giáo viên phụ trách không hợp lệ.");
+    }
+
+    // Teacher RBAC: may only assign outlines to classes they are assigned to teach
+    if (user.role === "TEACHER") {
+      const unauthorized = classes.filter((c) => c.homeroomTeacherId !== user.id);
+      if (unauthorized.length > 0) {
+        return fail(`Bạn chỉ có thể giao đề cương cho các lớp được phân công giảng dạy (không có quyền với lớp ${unauthorized.map((c) => c.name).join(", ")}).`);
+      }
     }
 
     let parsedQuestions: PrepQuestion[];
@@ -61,50 +79,164 @@ export async function createOutlineAction(_prev: ActionState, formData: FormData
       return fail("Danh sách câu hỏi chưa hợp lệ. Kiểm tra lại từng câu hỏi trước khi lưu.");
     }
 
-    const outline = await prisma.studyOutline.create({
-      data: {
-        title: data.title,
-        lessonPeriod: data.lessonPeriod || null,
-        description: data.description || null,
-        classId: klass.id,
-        assignedTeacherId: teacher.id,
-        createdById: user.id,
-        dueDate: data.dueDate ? new Date(data.dueDate) : null,
-        rawText: data.rawText,
-        sourceFileKey: data.sourceFileKey || null,
-        sourceFileName: data.sourceFileName || null,
-        questions: JSON.stringify(parsedQuestions),
-        status: "OPEN",
-      },
-    });
+    const questionsStr = JSON.stringify(parsedQuestions);
+    const dueDate = data.dueDate ? new Date(data.dueDate) : null;
+    const createdIds: string[] = [];
 
-    if (isStaff(user.role)) {
-      const students = await prisma.user.findMany({
-        where: { classId: klass.id, role: { key: "STUDENT" }, status: "ACTIVE" },
-        select: { id: true },
-      });
-      await notifyMany(
-        students.map((s) => s.id),
-        {
-          type: "SYSTEM",
-          title: `Đề cương soạn bài mới: ${outline.title}`,
-          message: `${user.displayName} đã tạo form soạn bài cho lớp ${klass.name}${outline.lessonPeriod ? ` (${outline.lessonPeriod})` : ""}.`,
-          link: `/prep/${outline.id}`,
+    for (const klass of classes) {
+      const assignedTeacherId =
+        user.role === "ADMIN" && !formData.get("overrideTeacher")
+          ? data.assignedTeacherId
+          : user.role === "TEACHER"
+            ? user.id
+            : data.assignedTeacherId;
+
+      const outline = await prisma.studyOutline.create({
+        data: {
+          title: data.title,
+          lessonPeriod: data.lessonPeriod || null,
+          description: data.description || null,
+          classId: klass.id,
+          assignedTeacherId,
+          createdById: user.id,
+          dueDate,
+          rawText: data.rawText,
+          sourceFileKey: data.sourceFileKey || null,
+          sourceFileName: data.sourceFileName || null,
+          questions: questionsStr,
+          status: "OPEN",
         },
-      );
-      await logModeration(user.id, "CREATE_OUTLINE", "OUTLINE", outline.id, `${outline.title} (${klass.name})`);
-    } else if (teacher.id !== user.id) {
-      await notify(teacher.id, {
-        type: "SYSTEM",
-        title: "Học sinh vừa tạo form soạn bài từ đề cương",
-        message: `${user.displayName} (lớp ${klass.name}) đã tải đề cương "${outline.title}" và chọn bạn là giáo viên phụ trách.`,
-        link: `/teacher/prep/${outline.id}`,
       });
+      createdIds.push(outline.id);
+
+      if (isStaff(user.role)) {
+        const students = await prisma.user.findMany({
+          where: { classId: klass.id, role: { key: "STUDENT" }, status: "ACTIVE" },
+          select: { id: true },
+        });
+        await notifyMany(
+          students.map((s) => s.id),
+          {
+            type: "SYSTEM",
+            title: `Đề cương soạn bài mới: ${outline.title}`,
+            message: `${user.displayName} đã giao form soạn bài cho lớp ${klass.name}${outline.lessonPeriod ? ` (${outline.lessonPeriod})` : ""}.`,
+            link: `/prep/${outline.id}`,
+          },
+        );
+        await logModeration(user.id, "CREATE_OUTLINE", "OUTLINE", outline.id, `${outline.title} (Lớp ${klass.name})`);
+      } else if (teacher.id !== user.id) {
+        await notify(teacher.id, {
+          type: "SYSTEM",
+          title: "Học sinh vừa tạo form soạn bài từ đề cương",
+          message: `${user.displayName} (lớp ${klass.name}) đã tải đề cương "${outline.title}" và chọn bạn là giáo viên phụ trách.`,
+          link: `/teacher/prep/${outline.id}`,
+        });
+      }
     }
 
     revalidatePath("/prep");
     revalidatePath("/teacher/prep");
-    return success("Đã tạo form câu hỏi từ đề cương thành công!", { id: outline.id });
+
+    const classNames = classes.map((c) => c.name).join(", ");
+    return success(
+      classes.length > 1
+        ? `Đã giao form soạn bài cho ${classes.length} lớp (${classNames})!`
+        : `Đã tạo và giao form soạn bài cho lớp ${classNames}!`,
+      { id: createdIds[0], ids: createdIds, count: createdIds.length },
+    );
+  } catch (err) {
+    return handleActionError(err);
+  }
+}
+
+export async function recallOutlineAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const user = await assertUser(["TEACHER", "ADMIN"]);
+    const id = String(formData.get("id") ?? "");
+    const outline = await prisma.studyOutline.findUnique({
+      where: { id },
+      include: { class: true },
+    });
+    if (!outline) return fail("Không tìm thấy đề cương cần thu hồi.");
+    if (
+      user.role === "TEACHER" &&
+      outline.assignedTeacherId !== user.id &&
+      outline.createdById !== user.id &&
+      outline.class.homeroomTeacherId !== user.id
+    ) {
+      return fail("Bạn không có quyền thu hồi đề cương của giáo viên khác.");
+    }
+    if (outline.status === "RECALLED") return fail("Đề cương này đã được thu hồi trước đó.");
+
+    await prisma.studyOutline.update({ where: { id: outline.id }, data: { status: "RECALLED" } });
+
+    const students = await prisma.user.findMany({
+      where: { classId: outline.classId, role: { key: "STUDENT" }, status: "ACTIVE" },
+      select: { id: true },
+    });
+    await notifyMany(
+      students.map((s) => s.id),
+      {
+        type: "SYSTEM",
+        title: `Đã thu hồi đề cương: ${outline.title}`,
+        message: `${user.displayName} đã thu hồi bài soạn lớp ${outline.class.name}. Bạn không cần nộp bài tập này.`,
+        link: "/prep",
+      },
+    );
+    await logModeration(user.id, "RECALL_OUTLINE", "OUTLINE", outline.id, `Thu hồi lớp ${outline.class.name}: ${outline.title}`);
+
+    revalidatePath("/prep");
+    revalidatePath(`/prep/${outline.id}`);
+    revalidatePath("/teacher/prep");
+    revalidatePath(`/teacher/prep/${outline.id}`);
+    revalidatePath("/", "layout");
+    return success(`Đã thu hồi đề cương "${outline.title}" khỏi lớp ${outline.class.name}!`);
+  } catch (err) {
+    return handleActionError(err);
+  }
+}
+
+export async function restoreOutlineAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const user = await assertUser(["TEACHER", "ADMIN"]);
+    const id = String(formData.get("id") ?? "");
+    const outline = await prisma.studyOutline.findUnique({
+      where: { id },
+      include: { class: true },
+    });
+    if (!outline) return fail("Không tìm thấy đề cương.");
+    if (
+      user.role === "TEACHER" &&
+      outline.assignedTeacherId !== user.id &&
+      outline.createdById !== user.id &&
+      outline.class.homeroomTeacherId !== user.id
+    ) {
+      return fail("Bạn không có quyền mở lại đề cương này.");
+    }
+
+    await prisma.studyOutline.update({ where: { id: outline.id }, data: { status: "OPEN" } });
+
+    const students = await prisma.user.findMany({
+      where: { classId: outline.classId, role: { key: "STUDENT" }, status: "ACTIVE" },
+      select: { id: true },
+    });
+    await notifyMany(
+      students.map((s) => s.id),
+      {
+        type: "SYSTEM",
+        title: `Mở lại đề cương soạn bài: ${outline.title}`,
+        message: `${user.displayName} đã mở lại bài soạn cho lớp ${outline.class.name}.`,
+        link: `/prep/${outline.id}`,
+      },
+    );
+    await logModeration(user.id, "RESTORE_OUTLINE", "OUTLINE", outline.id, `Mở lại lớp ${outline.class.name}: ${outline.title}`);
+
+    revalidatePath("/prep");
+    revalidatePath(`/prep/${outline.id}`);
+    revalidatePath("/teacher/prep");
+    revalidatePath(`/teacher/prep/${outline.id}`);
+    revalidatePath("/", "layout");
+    return success(`Đã giao lại đề cương cho lớp ${outline.class.name}!`);
   } catch (err) {
     return handleActionError(err);
   }
@@ -113,13 +245,29 @@ export async function createOutlineAction(_prev: ActionState, formData: FormData
 export async function deleteOutlineAction(formData: FormData) {
   const user = await assertUser(["TEACHER", "ADMIN"]);
   const id = String(formData.get("id") ?? "");
-  const outline = await prisma.studyOutline.findUnique({ where: { id } });
+  const outline = await prisma.studyOutline.findUnique({ where: { id }, include: { class: true } });
   if (!outline) return;
-  if (outline.sourceFileKey) await deleteStoredFile(outline.sourceFileKey);
+  if (
+    user.role === "TEACHER" &&
+    outline.assignedTeacherId !== user.id &&
+    outline.createdById !== user.id &&
+    outline.class.homeroomTeacherId !== user.id
+  ) {
+    return;
+  }
+
+  // Only remove the physical file if no other class outline still references it
+  if (outline.sourceFileKey) {
+    const others = await prisma.studyOutline.count({
+      where: { sourceFileKey: outline.sourceFileKey, id: { not: outline.id } },
+    });
+    if (others === 0) await deleteStoredFile(outline.sourceFileKey);
+  }
   await prisma.studyOutline.delete({ where: { id } });
-  await logModeration(user.id, "DELETE_OUTLINE", "OUTLINE", id, outline.title);
+  await logModeration(user.id, "DELETE_OUTLINE", "OUTLINE", id, `${outline.title} (Lớp ${outline.class.name})`);
   revalidatePath("/prep");
   revalidatePath("/teacher/prep");
+  revalidatePath("/", "layout");
   redirect("/teacher/prep");
 }
 
@@ -136,6 +284,9 @@ export async function savePrepSubmissionAction(_prev: ActionState, formData: For
       include: { class: true, assignedTeacher: { include: { profile: true } } },
     });
     if (!outline) return fail("Không tìm thấy đề cương soạn bài.");
+    if (outline.status !== "OPEN") {
+      return fail("Đề cương này đã được giáo viên thu hồi hoặc đóng lại, không thể nộp bài.");
+    }
     if (user.role === "STUDENT" && user.classId !== outline.classId) {
       return fail("Đề cương này dành cho lớp khác.");
     }

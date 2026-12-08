@@ -25,19 +25,19 @@ export async function checkPrepAccess(
     status: string;
     visibility: string;
     allowClassReview: boolean;
-    outline: { classId: string; assignedTeacherId: string };
+    outline: { classId: string; assignedTeacherId: string; status?: string };
   },
 ): Promise<PrepAccessResult> {
-  if (user.id === submission.studentId) {
-    return { canView: true, canReviewAsPeer: false, canManageAsTeacher: false, reason: "OWNER" };
-  }
-
   if (user.role === "ADMIN" || user.role === "TEACHER") {
     return { canView: true, canReviewAsPeer: false, canManageAsTeacher: true, reason: "TEACHER" };
   }
 
-  // Unsubmitted drafts are strictly private to the owner
-  if (submission.status === "DRAFT") {
+  if (user.id === submission.studentId) {
+    return { canView: true, canReviewAsPeer: false, canManageAsTeacher: false, reason: "OWNER" };
+  }
+
+  // Unsubmitted drafts or recalled outlines are never visible to classmates
+  if (submission.status === "DRAFT" || (submission.outline.status && submission.outline.status !== "OPEN")) {
     return { canView: false, canReviewAsPeer: false, canManageAsTeacher: false, reason: "DENIED" };
   }
 

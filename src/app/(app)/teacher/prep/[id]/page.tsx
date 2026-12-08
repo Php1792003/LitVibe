@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Download, Globe2, Lock, Trash2, UserCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Download, Globe2, Lock, RotateCcw, Trash2, Undo2, UserCheck } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { ActionForm } from "@/components/action-form";
 import { Avatar, Card, PageHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
-import { ConfirmSubmit } from "@/components/ui/client";
+import { ConfirmSubmit, SubmitButton } from "@/components/ui/client";
 import { PREP_STATUS_LABELS } from "@/lib/constants";
 import { timeAgo } from "@/lib/utils";
-import { deleteOutlineAction } from "@/actions/prep";
+import { deleteOutlineAction, recallOutlineAction, restoreOutlineAction } from "@/actions/prep";
 
 export default async function TeacherOutlineDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser(["TEACHER", "ADMIN"]);
+  const user = await requireUser(["TEACHER", "ADMIN"]);
   const { id } = await params;
 
   const outline = await prisma.studyOutline.findUnique({
@@ -39,11 +40,17 @@ export default async function TeacherOutlineDetailPage({ params }: { params: Pro
 
   const subByStudent = new Map(outline.submissions.map((s) => [s.studentId, s]));
   const teacherName = outline.assignedTeacher.profile?.displayName ?? outline.assignedTeacher.fullName;
+  const isRecalled = outline.status === "RECALLED";
+  const canManage =
+    user.role === "ADMIN" ||
+    outline.assignedTeacherId === user.id ||
+    outline.createdById === user.id ||
+    outline.class.homeroomTeacherId === user.id;
 
   return (
     <div className="space-y-6 animate-fade-up">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/teacher/prep" className={buttonClasses({ variant: "ghost", size: "sm" })}>
+        <Link href={isRecalled ? "/teacher/prep?scope=recalled" : "/teacher/prep"} className={buttonClasses({ variant: "ghost", size: "sm" })}>
           <ArrowLeft /> Về danh sách đề cương
         </Link>
         <div className="flex flex-wrap items-center gap-2">
@@ -52,14 +59,63 @@ export default async function TeacherOutlineDetailPage({ params }: { params: Pro
               <Download /> Tải tệp đề cương gốc
             </a>
           )}
-          <form action={deleteOutlineAction}>
-            <input type="hidden" name="id" value={outline.id} />
-            <ConfirmSubmit variant="ghost" size="sm" className="text-rose hover:bg-rose/10" message={`Xóa vĩnh viễn đề cương "${outline.title}" và toàn bộ bài soạn liên quan?`}>
-              <Trash2 /> Xóa đề cương
-            </ConfirmSubmit>
-          </form>
+          {canManage && !isRecalled && (
+            <ActionForm action={recallOutlineAction}>
+              <input type="hidden" name="id" value={outline.id} />
+              <ConfirmSubmit
+                variant="outline"
+                size="sm"
+                tone="warning"
+                confirmTitle="Thu hồi đề cương đã giao"
+                confirmText="Thu hồi bài tập"
+                targetLabel={outline.title}
+                targetMeta={`Lớp ${outline.class.name}${outline.lessonPeriod ? ` · ${outline.lessonPeriod}` : ""}`}
+                message="Đề cương sẽ lập tức được ẩn khỏi học sinh và gửi thông báo thu hồi tới cả lớp."
+                note="Bạn vẫn có thể mở lại đề cương này hoặc xóa vĩnh viễn trong mục Đã thu hồi."
+                className="border-rose/30 text-rose hover:bg-rose/10"
+              >
+                <Undo2 /> Thu hồi bài đã giao
+              </ConfirmSubmit>
+            </ActionForm>
+          )}
+          {canManage && isRecalled && (
+            <ActionForm action={restoreOutlineAction}>
+              <input type="hidden" name="id" value={outline.id} />
+              <SubmitButton variant="primary" size="sm" pendingText="Đang mở lại...">
+                <RotateCcw /> Giao lại cho lớp
+              </SubmitButton>
+            </ActionForm>
+          )}
+          {canManage && (
+            <form action={deleteOutlineAction}>
+              <input type="hidden" name="id" value={outline.id} />
+              <ConfirmSubmit
+                variant="ghost"
+                size="sm"
+                tone="danger"
+                confirmTitle="Xóa vĩnh viễn đề cương"
+                confirmText="Xóa vĩnh viễn"
+                targetLabel={outline.title}
+                targetMeta={`Lớp ${outline.class.name} · ${outline.submissions.length} bài soạn`}
+                message="Toàn bộ câu hỏi và bài soạn học sinh đã nộp cho đề cương này sẽ bị xóa hoàn toàn."
+                note="Thao tác này không thể hoàn tác sau khi xác nhận."
+                className="text-rose hover:bg-rose/10"
+              >
+                <Trash2 /> Xóa vĩnh viễn
+              </ConfirmSubmit>
+            </form>
+          )}
         </div>
       </div>
+
+      {isRecalled && (
+        <div className="flex items-center gap-3 rounded-xl border border-rose/30 bg-rose/8 px-4 py-3 text-sm text-rose">
+          <AlertCircle className="size-4 shrink-0" />
+          <span>
+            Đề cương này <b>đã được thu hồi</b> — học sinh lớp {outline.class.name} hiện không thấy bài tập này. Bạn có thể bấm <b>Giao lại cho lớp</b> nếu muốn mở lại, hoặc <b>Xóa vĩnh viễn</b>.
+          </span>
+        </div>
+      )}
 
       <PageHeader
         eyebrow={`Lớp ${outline.class.name} · GV phụ trách: ${teacherName}`}

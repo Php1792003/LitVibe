@@ -143,6 +143,12 @@ export const PREP_STATUS_LABELS: Record<string, string> = {
   REVIEWED: "Giáo viên đã nhận xét",
 };
 
+export const OUTLINE_STATUS_LABELS: Record<string, string> = {
+  OPEN: "Đang mở",
+  RECALLED: "Đã thu hồi",
+  CLOSED: "Đã đóng",
+};
+
 export const PREP_VISIBILITY_LABELS: Record<string, string> = {
   PRIVATE: "Riêng tư",
   CLASS_SHARED: "Đã chia sẻ cả lớp",

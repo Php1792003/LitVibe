@@ -12,7 +12,7 @@ import { timeAgo } from "@/lib/utils";
 export const metadata: Metadata = { title: "Bảng điều khiển Giáo viên" };
 
 export default async function TeacherDashboardPage() {
-  await requireUser(["TEACHER", "ADMIN"]);
+  const user = await requireUser(["TEACHER", "ADMIN"]);
 
   const [pendingSubs, approvedCount, studentCount, materialCount, openReports, pendingComments, latestPending, classes] = await Promise.all([
     prisma.writingSubmission.count({ where: { status: "PENDING" } }),
@@ -28,6 +28,7 @@ export default async function TeacherDashboardPage() {
       include: { author: { include: { profile: true, class: true } } },
     }),
     prisma.class.findMany({
+      where: user.role === "TEACHER" ? { homeroomTeacherId: user.id } : {},
       orderBy: { name: "asc" },
       include: {
         _count: { select: { students: true } },

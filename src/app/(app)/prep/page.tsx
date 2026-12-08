@@ -28,7 +28,10 @@ export default async function PrepHubPage({ searchParams }: { searchParams: Prom
 
   const [outlines, peerGrants, classShared] = await Promise.all([
     prisma.studyOutline.findMany({
-      where: staff ? {} : user.classId ? { classId: user.classId } : { createdById: user.id },
+      where: {
+        status: "OPEN",
+        ...(staff ? {} : user.classId ? { classId: user.classId } : { createdById: user.id }),
+      },
       orderBy: { createdAt: "desc" },
       include: {
         class: true,
@@ -38,7 +41,7 @@ export default async function PrepHubPage({ searchParams }: { searchParams: Prom
       },
     }),
     prisma.prepPeerPermission.findMany({
-      where: { reviewerId: user.id, submission: { status: { not: "DRAFT" } } },
+      where: { reviewerId: user.id, submission: { status: { not: "DRAFT" }, outline: { status: "OPEN" } } },
       orderBy: { createdAt: "desc" },
       include: {
         grantedBy: { include: { profile: true } },
@@ -56,7 +59,10 @@ export default async function PrepHubPage({ searchParams }: { searchParams: Prom
           where: {
             visibility: "CLASS_SHARED",
             status: { not: "DRAFT" },
-            ...(staff ? {} : { outline: { classId: user.classId! } }),
+            outline: {
+              status: "OPEN",
+              ...(staff ? {} : { classId: user.classId! }),
+            },
           },
           orderBy: { updatedAt: "desc" },
           include: {

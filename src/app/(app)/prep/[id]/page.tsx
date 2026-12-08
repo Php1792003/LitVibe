@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Calendar, Download, ExternalLink, Lock, MessageSquareQuote } from "lucide-react";
+import { ArrowLeft, Calendar, Download, ExternalLink, Lock, MessageSquareQuote, Undo2 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUser, isStaff } from "@/lib/auth";
-import { Card } from "@/components/ui/card";
+import { Card, EmptyState } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { PREP_STATUS_LABELS } from "@/lib/constants";
@@ -24,6 +24,22 @@ export default async function OutlineFillPage({ params }: { params: Promise<{ id
   });
   if (!outline) notFound();
   if (!isStaff(user.role) && user.classId !== outline.classId) redirect("/prep");
+  if (!isStaff(user.role) && outline.status !== "OPEN") {
+    return (
+      <div className="mx-auto max-w-xl py-12">
+        <EmptyState
+          icon={Undo2}
+          title="Đề cương này đã được giáo viên thu hồi"
+          description="Giáo viên đã thu hồi hoặc đóng bài soạn này nên bạn không cần nộp bài nữa."
+          action={
+            <Link href="/prep" className={buttonClasses({ variant: "outline" })}>
+              <ArrowLeft /> Quay lại Soạn bài
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
 
   const existing = await prisma.prepSubmission.findUnique({
     where: { outlineId_studentId: { outlineId: outline.id, studentId: user.id } },

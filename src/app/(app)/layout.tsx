@@ -16,7 +16,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     staff ? prisma.writingSubmission.count({ where: { status: "PENDING" } }) : 0,
     staff
       ? prisma.prepSubmission.count({
-          where: { status: "SUBMITTED", ...(user.role === "TEACHER" ? { outline: { assignedTeacherId: user.id } } : {}) },
+          where: {
+            status: "SUBMITTED",
+            outline: {
+              status: "OPEN",
+              ...(user.role === "TEACHER" ? { assignedTeacherId: user.id } : {}),
+            },
+          },
         })
       : 0,
     staff ? prisma.comment.count({ where: { status: "PENDING" } }) : 0,

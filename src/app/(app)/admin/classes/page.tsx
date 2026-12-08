@@ -69,11 +69,6 @@ export default async function AdminClassesPage() {
             />
           ) : (
             classes.map((c) => {
-              const deleteMsg =
-                c._count.students > 0 || c._count.studyOutlines > 0
-                  ? `Lớp ${c.name} hiện có ${c._count.students} học sinh và ${c._count.studyOutlines} đề cương soạn bài. Khi xóa lớp, tài khoản học sinh vẫn được giữ nguyên (chuyển về Chưa phân lớp) và đề cương gắn với lớp này sẽ bị xóa. Bạn chắc chắn muốn xóa lớp ${c.name}?`
-                  : `Bạn chắc chắn muốn xóa lớp ${c.name}?`;
-
               return (
                 <Card key={c.id} className="p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -93,8 +88,18 @@ export default async function AdminClassesPage() {
                       <ConfirmSubmit
                         variant="ghost"
                         size="sm"
+                        tone="danger"
+                        confirmTitle="Xóa lớp học"
+                        confirmText="Xóa lớp học"
+                        targetLabel={`Lớp ${c.name} (${c.schoolYear})`}
+                        targetMeta={`Mã lớp: ${c.joinCode} · ${c._count.students} học sinh · ${c._count.studyOutlines} đề cương`}
+                        message="Bạn chắc chắn muốn xóa lớp học này khỏi hệ thống?"
+                        note={
+                          c._count.students > 0 || c._count.studyOutlines > 0
+                            ? "Tài khoản học sinh vẫn được giữ nguyên (chuyển về Chưa phân lớp). Các đề cương gắn với lớp này sẽ bị xóa vĩnh viễn."
+                            : "Thao tác này không thể hoàn tác."
+                        }
                         className="text-rose hover:bg-rose/10"
-                        message={deleteMsg}
                       >
                         <Trash2 /> Xóa lớp
                       </ConfirmSubmit>

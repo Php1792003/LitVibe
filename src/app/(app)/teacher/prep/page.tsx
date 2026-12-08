@@ -1,22 +1,36 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Calendar, FileSpreadsheet, Plus, Users } from "lucide-react";
+import { ArrowRight, Calendar, FileSpreadsheet, Plus, RotateCcw, Trash2, Undo2, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { ActionForm } from "@/components/action-form";
 import { Card, EmptyState, LinkTabs, PageHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
+import { ConfirmSubmit, SubmitButton } from "@/components/ui/client";
 import { formatDate } from "@/lib/utils";
+import { deleteOutlineAction, recallOutlineAction, restoreOutlineAction } from "@/actions/prep";
 
 export const metadata: Metadata = { title: "Quản lý Đề cương & Bài soạn" };
 
 export default async function TeacherPrepListPage({ searchParams }: { searchParams: Promise<{ scope?: string }> }) {
   const user = await requireUser(["TEACHER", "ADMIN"]);
   const { scope = "mine" } = await searchParams;
+  const activeScope = scope === "all" || scope === "recalled" ? scope : "mine";
 
-  const where = scope === "mine" && user.role === "TEACHER" ? { assignedTeacherId: user.id } : {};
+  const teacherOwnedFilter =
+    user.role === "TEACHER"
+      ? { OR: [{ assignedTeacherId: user.id }, { createdById: user.id }, { class: { homeroomTeacherId: user.id } }] }
+      : {};
 
-  const [outlines, mineCount, allCount] = await Promise.all([
+  const where =
+    activeScope === "recalled"
+      ? { status: "RECALLED", ...teacherOwnedFilter }
+      : activeScope === "mine" && user.role === "TEACHER"
+        ? { status: "OPEN", ...teacherOwnedFilter }
+        : { status: "OPEN" };
+
+  const [outlines, mineCount, allCount, recalledCount] = await Promise.all([
     prisma.studyOutline.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -26,8 +40,11 @@ export default async function TeacherPrepListPage({ searchParams }: { searchPara
         submissions: { select: { status: true, visibility: true } },
       },
     }),
-    prisma.studyOutline.count({ where: { assignedTeacherId: user.id } }),
-    prisma.studyOutline.count(),
+    prisma.studyOutline.count({
+      where: { status: "OPEN", ...(user.role === "TEACHER" ? teacherOwnedFilter : {}) },
+    }),
+    prisma.studyOutline.count({ where: { status: "OPEN" } }),
+    prisma.studyOutline.count({ where: { status: "RECALLED", ...teacherOwnedFilter } }),
   ]);
 
   return (
@@ -35,31 +52,38 @@ export default async function TeacherPrepListPage({ searchParams }: { searchPara
       <PageHeader
         eyebrow="Giáo viên · Soạn bài theo đề cương AI"
         title="Đề cương & Bài soạn của học sinh"
-        description="Upload đề cương để AI tạo form, nhận thông báo khi học sinh nộp bài, nhận xét từng bài soạn và chủ động phân quyền đánh giá chéo hoặc chia sẻ cho cả lớp."
+        description="Upload đề cương, tick chọn giao cho một hoặc nhiều lớp bạn giảng dạy, nhận xét bài soạn, phân quyền đánh giá chéo và thu hồi bài đã giao nhầm bất cứ lúc nào."
         actions={
           <Link href="/prep/new" className={buttonClasses({ variant: "primary" })}>
-            <Plus /> Upload đề cương mới
+            <Plus /> Upload & Giao đề cương mới
           </Link>
         }
       />
 
       <LinkTabs
-        active={scope}
+        active={activeScope}
         tabs={[
           { key: "mine", label: "Tiết tôi phụ trách", count: mineCount, href: "/teacher/prep?scope=mine" },
-          { key: "all", label: "Tất cả đề cương", count: allCount, href: "/teacher/prep?scope=all" },
+          { key: "all", label: "Tất cả đang mở", count: allCount, href: "/teacher/prep?scope=all" },
+          { key: "recalled", label: "Đã thu hồi", count: recalledCount, href: "/teacher/prep?scope=recalled" },
         ]}
       />
 
       {outlines.length === 0 ? (
         <EmptyState
           icon={FileSpreadsheet}
-          title="Chưa có đề cương nào"
-          description="Nhấn Upload đề cương mới để AI sinh form trả lời câu hỏi cho lớp của bạn."
+          title={activeScope === "recalled" ? "Không có đề cương nào bị thu hồi" : "Chưa có đề cương nào đang mở"}
+          description={
+            activeScope === "recalled"
+              ? "Các bài soạn giao nhầm được giáo viên thu hồi sẽ nằm an toàn ở mục này để bạn giao lại hoặc xóa vĩnh viễn."
+              : "Nhấn Upload & Giao đề cương mới để AI sinh form trả lời câu hỏi cho các lớp bạn giảng dạy."
+          }
           action={
-            <Link href="/prep/new" className={buttonClasses()}>
-              <Plus /> Upload đề cương đầu tiên
-            </Link>
+            activeScope !== "recalled" ? (
+              <Link href="/prep/new" className={buttonClasses()}>
+                <Plus /> Upload đề cương đầu tiên
+              </Link>
+            ) : null
           }
         />
       ) : (
@@ -70,16 +94,28 @@ export default async function TeacherPrepListPage({ searchParams }: { searchPara
             const shared = ol.submissions.filter((s) => s.visibility === "CLASS_SHARED").length;
             const totalStudents = ol.class._count.students;
             const teacherName = ol.assignedTeacher.profile?.displayName ?? ol.assignedTeacher.fullName;
+            const isRecalled = ol.status === "RECALLED";
+            const canManage =
+              user.role === "ADMIN" ||
+              ol.assignedTeacherId === user.id ||
+              ol.createdById === user.id ||
+              ol.class.homeroomTeacherId === user.id;
 
             return (
-              <Card key={ol.id} className="flex flex-col p-6">
+              <Card key={ol.id} className={`flex flex-col p-6 ${isRecalled ? "border-rose/25 bg-paper/70" : ""}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge tone="navy">Lớp {ol.class.name}</Badge>
-                    {submitted > 0 && <Badge tone="orange">{submitted} chờ nhận xét</Badge>}
-                    {reviewed > 0 && <Badge tone="green">{reviewed} đã nhận xét</Badge>}
+                    {isRecalled ? (
+                      <Badge tone="red">Đã thu hồi</Badge>
+                    ) : (
+                      <>
+                        {submitted > 0 && <Badge tone="orange">{submitted} chờ nhận xét</Badge>}
+                        {reviewed > 0 && <Badge tone="green">{reviewed} đã nhận xét</Badge>}
+                      </>
+                    )}
                   </div>
-                  {shared > 0 && <Badge tone="purple">{shared} bài chia sẻ lớp</Badge>}
+                  {!isRecalled && shared > 0 && <Badge tone="purple">{shared} bài chia sẻ lớp</Badge>}
                 </div>
 
                 <h2 className="mt-3 text-xl font-semibold text-navy">{ol.title}</h2>
@@ -98,13 +134,73 @@ export default async function TeacherPrepListPage({ searchParams }: { searchPara
                   )}
                 </div>
 
-                <div className="mt-4 flex items-center justify-between">
-                  <Link href={`/teacher/prep/${ol.id}`} className={buttonClasses({ variant: "primary", size: "sm" })}>
-                    Xem bài soạn của học sinh <ArrowRight />
-                  </Link>
-                  <Link href={`/prep/${ol.id}`} className={buttonClasses({ variant: "ghost", size: "sm" })}>
-                    Xem Form
-                  </Link>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  {isRecalled ? (
+                    <>
+                      {canManage && (
+                        <ActionForm action={restoreOutlineAction}>
+                          <input type="hidden" name="id" value={ol.id} />
+                          <SubmitButton variant="primary" size="sm" pendingText="Đang mở lại...">
+                            <RotateCcw /> Giao lại cho lớp
+                          </SubmitButton>
+                        </ActionForm>
+                      )}
+                      <div className="flex items-center gap-1.5">
+                        <Link href={`/teacher/prep/${ol.id}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+                          Chi tiết
+                        </Link>
+                        {canManage && (
+                          <form action={deleteOutlineAction}>
+                            <input type="hidden" name="id" value={ol.id} />
+                            <ConfirmSubmit
+                              variant="ghost"
+                              size="sm"
+                              tone="danger"
+                              confirmTitle="Xóa vĩnh viễn đề cương"
+                              confirmText="Xóa vĩnh viễn"
+                              targetLabel={ol.title}
+                              targetMeta={`Lớp ${ol.class.name}${ol.lessonPeriod ? ` · ${ol.lessonPeriod}` : ""} · ${submitted + reviewed} bài nộp`}
+                              message="Toàn bộ form câu hỏi và các bài soạn của học sinh thuộc đề cương này sẽ bị xóa khỏi hệ thống."
+                              note="Dữ liệu đã xóa sẽ không thể khôi phục lại."
+                              className="text-rose hover:bg-rose/10"
+                            >
+                              <Trash2 /> Xóa hẳn
+                            </ConfirmSubmit>
+                          </form>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <Link href={`/teacher/prep/${ol.id}`} className={buttonClasses({ variant: "primary", size: "sm" })}>
+                        Xem bài soạn của học sinh <ArrowRight />
+                      </Link>
+                      <div className="flex items-center gap-1">
+                        <Link href={`/prep/${ol.id}`} className={buttonClasses({ variant: "ghost", size: "sm" })}>
+                          Xem Form
+                        </Link>
+                        {canManage && (
+                          <ActionForm action={recallOutlineAction}>
+                            <input type="hidden" name="id" value={ol.id} />
+                            <ConfirmSubmit
+                              variant="ghost"
+                              size="sm"
+                              tone="warning"
+                              confirmTitle="Thu hồi bài tập đã giao"
+                              confirmText="Thu hồi bài tập"
+                              targetLabel={ol.title}
+                              targetMeta={`Lớp ${ol.class.name}${ol.lessonPeriod ? ` · ${ol.lessonPeriod}` : ""}`}
+                              message="Bài soạn sẽ lập tức được ẩn khỏi danh sách của học sinh và gửi thông báo thu hồi tới cả lớp."
+                              note="Đề cương vẫn được lưu an toàn trong mục Đã thu hồi để bạn mở lại hoặc xóa hẳn bất cứ lúc nào."
+                              className="text-rose hover:bg-rose/10"
+                            >
+                              <Undo2 /> Thu hồi
+                            </ConfirmSubmit>
+                          </ActionForm>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               </Card>
             );
