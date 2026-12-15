@@ -334,6 +334,7 @@ export function serializeChatMessage(
 export async function notifyClassChatMessage(params: {
   classId: string;
   className: string;
+  messageId: string;
   senderId: string;
   senderName: string;
   recipientIds: string[];
@@ -345,15 +346,16 @@ export async function notifyClassChatMessage(params: {
   );
   if (uniqueRecipients.length === 0) return;
 
-  const link = `/chat?classId=${params.classId}`;
+  const baseLink = `/chat?classId=${params.classId}`;
+  const link = `${baseLink}&msg=${params.messageId}`;
   const now = new Date();
 
   const existingUnread = await prisma.notification.findMany({
     where: {
       userId: { in: uniqueRecipients },
       type: "CLASS_CHAT",
-      link,
       isRead: false,
+      OR: [{ link: baseLink }, { link: { startsWith: `${baseLink}&` } }],
     },
     select: { id: true, userId: true },
   });
@@ -384,7 +386,7 @@ export async function notifyClassChatMessage(params: {
       toUpdate.push(
         prisma.notification.update({
           where: { id: existingId },
-          data: { title, message, createdAt: now },
+          data: { title, message, link, createdAt: now },
         }),
       );
     } else {
@@ -404,14 +406,72 @@ export async function notifyClassChatMessage(params: {
   ]);
 }
 
+/**
+ * Update any existing notifications (chat, @all broadcast, or pin alert — both read & unread)
+ * that reference a recalled/removed chat message so its old content is immediately replaced.
+ */
+export async function syncNotificationsOnMessageRecall(params: {
+  classId: string;
+  className: string;
+  messageId: string;
+  senderName: string;
+  content: string;
+  attachmentName?: string | null;
+  attachmentKind?: string | null;
+  recalledBySelf: boolean;
+}) {
+  const baseLink = `/chat?classId=${params.classId}`;
+  const exactMsgLink = `${baseLink}&msg=${params.messageId}`;
+  const recalledTitle = `Tin nhắn đã được thu hồi · Lớp ${params.className}`;
+  const recalledBody = params.recalledBySelf
+    ? `${params.senderName}: Tin nhắn đã được thu hồi`
+    : "Tin nhắn đã được thu hồi bởi giáo viên";
+
+  // Build legacy message preview candidates so notifications created before `&msg=` are also updated
+  const legacyMessages = new Set<string>();
+  const trimmed = params.content.trim();
+  if (trimmed) {
+    legacyMessages.add(`${params.senderName}: ${trimmed.slice(0, 130)}`.slice(0, 180));
+    legacyMessages.add(trimmed.slice(0, 150));
+    legacyMessages.add(trimmed.slice(0, 140));
+  }
+  if (params.attachmentKind === "IMAGE") {
+    const imgPreview = `đã gửi một hình ảnh${params.attachmentName ? ` (${params.attachmentName})` : ""}`;
+    legacyMessages.add(`${params.senderName}: ${imgPreview}`.slice(0, 180));
+  } else if (params.attachmentName) {
+    legacyMessages.add(`${params.senderName}: đã gửi tệp ${params.attachmentName}`.slice(0, 180));
+    legacyMessages.add(params.attachmentName);
+  }
+
+  const orConditions: Record<string, unknown>[] = [{ link: exactMsgLink }];
+  if (legacyMessages.size > 0) {
+    orConditions.push({
+      link: baseLink,
+      message: { in: Array.from(legacyMessages) },
+    });
+  }
+
+  await prisma.notification.updateMany({
+    where: {
+      OR: orConditions,
+    },
+    data: {
+      title: recalledTitle,
+      message: recalledBody,
+      link: baseLink,
+    },
+  });
+}
+
 /** Mark unread CLASS_CHAT notifications for a specific class as read when user views that room */
 export async function markClassChatNotificationsRead(userId: string, classId: string) {
+  const baseLink = `/chat?classId=${classId}`;
   await prisma.notification.updateMany({
     where: {
       userId,
       type: "CLASS_CHAT",
-      link: `/chat?classId=${classId}`,
       isRead: false,
+      OR: [{ link: baseLink }, { link: { startsWith: `${baseLink}&` } }],
     },
     data: { isRead: true },
   });

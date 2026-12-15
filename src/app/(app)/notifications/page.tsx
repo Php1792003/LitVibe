@@ -64,7 +64,14 @@ export default async function NotificationsPage() {
                       <p className="text-sm font-semibold text-navy">{n.title}</p>
                       <span className="text-xs text-muted">· {timeAgo(n.createdAt)}</span>
                     </div>
-                    <p className="mt-1 text-sm text-muted">{n.message}</p>
+                    <p
+                      className={cn(
+                        "mt-1 text-sm text-muted",
+                        n.message.includes("Tin nhắn đã được thu hồi") && "italic text-muted/85",
+                      )}
+                    >
+                      {n.message}
+                    </p>
                     {n.link && (
                       <Link href={n.link} className="mt-1.5 inline-block text-xs font-semibold text-orange-700 hover:underline">
                         {isChat ? "Mở phòng thảo luận →" : "Mở chi tiết →"}

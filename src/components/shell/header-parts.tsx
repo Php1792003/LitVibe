@@ -326,7 +326,12 @@ export function NotificationBell({ items: initialItems, unread: initialUnread }:
                         <span className="truncate text-[13.5px] font-semibold text-navy">{n.title}</span>
                         {!n.isRead && <span className="size-2 shrink-0 rounded-full bg-orange" />}
                       </span>
-                      <span className="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug text-muted">
+                      <span
+                        className={cn(
+                          "mt-0.5 line-clamp-2 block text-[12.5px] leading-snug text-muted",
+                          n.message.includes("Tin nhắn đã được thu hồi") && "italic text-muted/85",
+                        )}
+                      >
                         {n.message}
                       </span>
                       <span className="mt-1 block text-[11px] text-muted/80">{timeAgo(n.createdAt)}</span>

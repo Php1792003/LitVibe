@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { CHAT_MESSAGE_INCLUDE, canAccessClassChat, canModerateClassChat, serializeChatMessage } from "@/lib/chat-access";
+import {
+  CHAT_MESSAGE_INCLUDE,
+  canAccessClassChat,
+  canModerateClassChat,
+  serializeChatMessage,
+  syncNotificationsOnMessageRecall,
+} from "@/lib/chat-access";
 import { deleteStoredFile } from "@/lib/storage";
 import { logModeration, notifyMany } from "@/lib/services";
 
@@ -45,7 +51,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ classId: 
       type: "SYSTEM",
       title: `Tin nhắn mới được ghim ở Lớp ${existing.class.name}`,
       message: existing.content ? existing.content.slice(0, 140) : existing.attachmentName || "Tệp đính kèm mới",
-      link: `/chat?classId=${classId}`,
+      link: `/chat?classId=${classId}&msg=${existing.id}`,
     });
   }
 
@@ -63,7 +69,17 @@ export async function DELETE(_req: Request, context: { params: Promise<{ classId
 
   const existing = await prisma.classChatMessage.findFirst({
     where: { id: messageId, classId },
-    select: { id: true, senderId: true, attachmentKey: true, isDeleted: true },
+    select: {
+      id: true,
+      senderId: true,
+      content: true,
+      attachmentKey: true,
+      attachmentName: true,
+      attachmentKind: true,
+      isDeleted: true,
+      class: { select: { name: true } },
+      sender: { select: { fullName: true, profile: { select: { displayName: true } } } },
+    },
   });
   if (!existing) return NextResponse.json({ error: "Không tìm thấy tin nhắn." }, { status: 404 });
 
@@ -75,6 +91,8 @@ export async function DELETE(_req: Request, context: { params: Promise<{ classId
   if (existing.attachmentKey) {
     await deleteStoredFile(existing.attachmentKey);
   }
+
+  const senderName = existing.sender.profile?.displayName ?? existing.sender.fullName;
 
   await Promise.all([
     prisma.classChatReaction.deleteMany({ where: { messageId: existing.id } }),
@@ -88,6 +106,16 @@ export async function DELETE(_req: Request, context: { params: Promise<{ classId
         attachmentName: null,
         attachmentKind: null,
       },
+    }),
+    syncNotificationsOnMessageRecall({
+      classId,
+      className: existing.class.name,
+      messageId: existing.id,
+      senderName,
+      content: existing.content,
+      attachmentName: existing.attachmentName,
+      attachmentKind: existing.attachmentKind,
+      recalledBySelf: existing.senderId === user.id,
     }),
   ]);
 

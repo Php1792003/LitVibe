@@ -9,16 +9,25 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const clientVersion = url.searchParams.get("v") ?? "";
 
-  // Single fast indexed scan of unread notifications computes unread, unreadChat & unreadChatByClass in one shot
-  const [unreadRows, latestNoti] = await Promise.all([
+  // Two fast indexed queries: unread counts + latest 10 items (so content edits like recalled messages invalidate version immediately)
+  const [unreadRows, items] = await Promise.all([
     prisma.notification.findMany({
       where: { userId: user.id, isRead: false },
       select: { type: true, link: true, createdAt: true },
     }),
-    prisma.notification.findFirst({
+    prisma.notification.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
-      select: { id: true, createdAt: true },
+      take: 10,
+      select: {
+        id: true,
+        type: true,
+        title: true,
+        message: true,
+        link: true,
+        isRead: true,
+        createdAt: true,
+      },
     }),
   ]);
 
@@ -39,7 +48,11 @@ export async function GET(req: Request) {
     }
   }
 
-  const version = `${unread}:${unreadChat}:${latestNoti?.id ?? ""}:${latestNoti?.createdAt.getTime() ?? 0}:${latestUnreadMs}`;
+  const itemsSig = items
+    .map((n) => `${n.id}:${n.isRead ? 1 : 0}:${n.createdAt.getTime()}:${n.title.length}:${n.message.length}`)
+    .join("|");
+  const version = `${unread}:${unreadChat}:${latestUnreadMs}:${itemsSig}`;
+
   if (clientVersion && clientVersion === version) {
     return NextResponse.json({
       ok: true,
@@ -50,21 +63,6 @@ export async function GET(req: Request) {
       unreadChatByClass,
     });
   }
-
-  const items = await prisma.notification.findMany({
-    where: { userId: user.id },
-    orderBy: { createdAt: "desc" },
-    take: 10,
-    select: {
-      id: true,
-      type: true,
-      title: true,
-      message: true,
-      link: true,
-      isRead: true,
-      createdAt: true,
-    },
-  });
 
   return NextResponse.json({
     ok: true,

@@ -202,7 +202,7 @@ export async function POST(req: Request, context: { params: Promise<{ classId: s
       type: "SYSTEM",
       title: `Thông báo từ ${user.displayName} · Lớp ${cls.name}`,
       message: content.slice(0, 150),
-      link: `/chat?classId=${cls.id}`,
+      link: `/chat?classId=${cls.id}&msg=${created.id}`,
     });
   } else {
     const preview = content
@@ -214,6 +214,7 @@ export async function POST(req: Request, context: { params: Promise<{ classId: s
     await notifyClassChatMessage({
       classId: cls.id,
       className: cls.name,
+      messageId: created.id,
       senderId: user.id,
       senderName: user.displayName,
       recipientIds: allRecipientIds,
