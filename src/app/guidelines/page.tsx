@@ -35,9 +35,9 @@ export default async function GuidelinesPage() {
   return (
     <div className="min-h-screen bg-cream px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-3xl">
-        <div className="mb-8 flex items-center justify-between">
-          <Logo href={user ? "/dashboard" : "/"} />
-          <Link href={user ? "/dashboard" : "/"} className={buttonClasses({ variant: "outline", size: "sm" })}>
+        <div className="mb-8 flex items-center justify-between gap-3">
+          <Logo href={user ? "/dashboard" : "/"} compactMobile />
+          <Link href={user ? "/dashboard" : "/"} className={buttonClasses({ variant: "outline", size: "sm", className: "shrink-0 whitespace-nowrap" })}>
             <ArrowLeft /> Quay lại
           </Link>
         </div>

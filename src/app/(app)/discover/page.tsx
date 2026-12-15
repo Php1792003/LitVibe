@@ -25,24 +25,40 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
     getSetting("aiEnabled").then((v) => v === "true"),
     prisma.writingChallenge.findMany({
       orderBy: [{ isFeatured: "desc" }, { endsAt: "desc" }],
-      include: { _count: { select: { submissions: true } } },
+      select: {
+        id: true,
+        title: true,
+        prompt: true,
+        description: true,
+        genre: true,
+        isFeatured: true,
+        startsAt: true,
+        endsAt: true,
+        _count: { select: { submissions: true } },
+      },
     }),
     prisma.idea.findMany({
       where: { userId: user.id },
       orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
       take: 4,
+      select: { id: true, title: true, content: true, tags: true },
     }),
     norm
       ? Promise.all([
           prisma.learningMaterial.findMany({
             where: { status: "PUBLISHED", searchText: { contains: norm } },
             take: 6,
-            include: { category: true },
+            select: { id: true, slug: true, type: true, title: true, summary: true },
           }),
           prisma.publishedWork.findMany({
             where: { status: "VISIBLE", searchText: { contains: norm } },
             take: 6,
-            include: { author: { include: { profile: true } } },
+            select: {
+              id: true,
+              title: true,
+              genre: true,
+              author: { select: { fullName: true, profile: { select: { displayName: true } } } },
+            },
           }),
           prisma.authorProfile.findMany({
             where: {
@@ -54,7 +70,15 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               ],
             },
             take: 4,
-            include: { user: { include: { class: true } } },
+            select: {
+              id: true,
+              displayName: true,
+              avatarUrl: true,
+              avatarColor: true,
+              literaryInterests: true,
+              bio: true,
+              user: { select: { username: true, class: { select: { name: true } } } },
+            },
           }),
         ])
       : null,
@@ -75,7 +99,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
       {/* Unified Literary Search */}
       <Card className="p-5">
-        <form method="get" className="flex flex-col gap-3 sm:flex-row">
+        <form method="get" className="flex flex-col gap-2.5 sm:flex-row sm:gap-3">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
             <Input
@@ -85,14 +109,16 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               className="h-11 pl-10"
             />
           </div>
-          <Button type="submit" size="lg">
-            Tìm kiếm
-          </Button>
-          {query && (
-            <Link href="/discover" className={buttonClasses({ variant: "ghost", size: "lg" })}>
-              Xóa
-            </Link>
-          )}
+          <div className="flex gap-2">
+            <Button type="submit" size="lg" className="flex-1 sm:flex-none">
+              Tìm kiếm
+            </Button>
+            {query && (
+              <Link href="/discover" className={buttonClasses({ variant: "ghost", size: "lg", className: "shrink-0" })}>
+                Xóa
+              </Link>
+            )}
+          </div>
         </form>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>Gợi ý tìm nhanh:</span>
@@ -158,7 +184,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
       {/* Weekly Writing Challenges */}
       <section id="thu-thach" className="space-y-4">
-        <div className="flex items-end justify-between">
+        <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="eyebrow">Cảm hứng mỗi tuần</p>
             <h2 className="mt-1 text-2xl font-semibold text-navy">Thử thách sáng tác theo tuần</h2>
@@ -183,9 +209,9 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                 <h3 className="mt-3 text-xl font-semibold text-navy">{c.title}</h3>
                 <p className="mt-2 font-display text-[15px] italic text-navy-700">“{c.prompt}”</p>
                 <p className="mt-2 flex-1 text-sm text-muted">{c.description}</p>
-                <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
+                <div className="mt-5 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
                   <span className="text-xs font-medium text-muted">{c._count.submissions} tác phẩm đã hưởng ứng</span>
-                  <Link href={`/studio/new?challengeId=${c.id}${c.genre ? `&genre=${c.genre}` : ""}`} className={buttonClasses({ variant: "primary", size: "sm" })}>
+                  <Link href={`/studio/new?challengeId=${c.id}${c.genre ? `&genre=${c.genre}` : ""}`} className={buttonClasses({ variant: "primary", size: "sm", className: "w-full sm:w-auto" })}>
                     <PenTool /> Tham gia thử thách
                   </Link>
                 </div>
@@ -197,7 +223,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
       {/* Personal Idea Notebook Preview */}
       <section className="space-y-4">
-        <div className="flex items-end justify-between">
+        <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="eyebrow">Ghi chép riêng tư</p>
             <h2 className="mt-1 text-2xl font-semibold text-navy">Sổ tay ý tưởng gần đây</h2>

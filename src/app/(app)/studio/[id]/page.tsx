@@ -36,38 +36,38 @@ export default async function SubmissionDetailPage({ params }: { params: Promise
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 animate-fade-up">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/studio" className={buttonClasses({ variant: "ghost", size: "sm" })}>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <Link href="/studio" className={buttonClasses({ variant: "ghost", size: "sm", className: "self-start" })}>
           <ArrowLeft /> Về Xưởng sáng tác
         </Link>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center [&>form]:w-full sm:[&>form]:w-auto">
           {canEdit && (
-            <Link href={`/studio/${submission.id}/edit`} className={buttonClasses({ variant: "primary", size: "sm" })}>
+            <Link href={`/studio/${submission.id}/edit`} className={buttonClasses({ variant: "primary", size: "sm", className: "w-full sm:w-auto" })}>
               <PenTool /> Chỉnh sửa bài
             </Link>
           )}
           {isOwner && submission.status === "PENDING" && (
             <form action={withdrawSubmissionAction}>
               <input type="hidden" name="id" value={submission.id} />
-              <SubmitButton variant="outline" size="sm">
+              <SubmitButton variant="outline" size="sm" className="w-full sm:w-auto">
                 <RotateCcw /> Rút về bản nháp
               </SubmitButton>
             </form>
           )}
           {submission.publishedWork && (
-            <Link href={`/forum/${submission.publishedWork.id}`} className={buttonClasses({ variant: "accent", size: "sm" })}>
-              <ExternalLink /> Xem trên Diễn đàn đọc
+            <Link href={`/forum/${submission.publishedWork.id}`} className={buttonClasses({ variant: "accent", size: "sm", className: "w-full sm:w-auto" })}>
+              <ExternalLink /> Xem Diễn đàn
             </Link>
           )}
           {isStaff(user.role) && (
-            <Link href={`/teacher/submissions/${submission.id}`} className={buttonClasses({ variant: "subtle", size: "sm" })}>
+            <Link href={`/teacher/submissions/${submission.id}`} className={buttonClasses({ variant: "subtle", size: "sm", className: "w-full sm:w-auto" })}>
               Mở trang duyệt bài
             </Link>
           )}
           {canEdit && (
             <form action={deleteSubmissionAction}>
               <input type="hidden" name="id" value={submission.id} />
-              <ConfirmSubmit variant="ghost" size="sm" className="text-rose hover:bg-rose/10" message="Bạn chắc chắn muốn xóa vĩnh viễn tác phẩm này?">
+              <ConfirmSubmit variant="ghost" size="sm" className="w-full border border-rose/20 text-rose hover:bg-rose/10 sm:w-auto sm:border-0" message="Bạn chắc chắn muốn xóa vĩnh viễn tác phẩm này?">
                 <Trash2 /> Xóa
               </ConfirmSubmit>
             </form>

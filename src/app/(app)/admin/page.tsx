@@ -35,7 +35,18 @@ export default async function AdminOverviewPage() {
     prisma.comment.count(),
     prisma.report.count({ where: { status: "OPEN" } }),
     prisma.writingSubmission.groupBy({ by: ["status"], _count: true }),
-    prisma.moderationLog.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { actor: { include: { profile: true } } } }),
+    prisma.moderationLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      select: {
+        id: true,
+        action: true,
+        targetType: true,
+        note: true,
+        createdAt: true,
+        actor: { select: { fullName: true, profile: { select: { displayName: true } } } },
+      },
+    }),
   ]);
 
   return (
@@ -45,14 +56,14 @@ export default async function AdminOverviewPage() {
         title="Tổng quan & Thống kê toàn trường"
         description="Giám sát người dùng, lớp học, kho học liệu, tình hình sáng tác và an toàn cộng đồng trên toàn nền tảng."
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Link href="/admin/users" className={buttonClasses({ variant: "outline" })}><Users /> Quản lý tài khoản</Link>
-            <Link href="/admin/settings" className={buttonClasses()}><Settings /> Cấu hình</Link>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+            <Link href="/admin/users" className={buttonClasses({ variant: "outline", className: "w-full sm:w-auto" })}><Users /> Tài khoản</Link>
+            <Link href="/admin/settings" className={buttonClasses({ className: "w-full sm:w-auto" })}><Settings /> Cấu hình</Link>
           </div>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Tổng tài khoản" value={totalUsers} icon={Users} tone="navy" hint={`${studentCount} học sinh · ${teacherCount} giáo viên`} />
         <StatCard label="Lớp & Học liệu" value={materialCount} icon={BookOpen} tone="teal" hint={`${classCount} lớp khối 8 đang hoạt động`} />
         <StatCard label="Tác phẩm công bố" value={publishedCount} icon={PenTool} tone="orange" hint="Đang trưng bày trên Diễn đàn" />

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser, isStaff } from "@/lib/auth";
+import { canAccessClassChat } from "@/lib/chat-access";
 import { validateAndSave, deleteStoredFile } from "@/lib/storage";
 import { rateLimit } from "@/lib/services";
 import { EDITABLE_STATUSES, type AttachmentKind, type SubmissionStatus } from "@/lib/constants";
@@ -39,6 +40,21 @@ export async function POST(req: Request) {
       if (!isStaff(user.role)) return NextResponse.json({ error: "Không có quyền tải tài liệu học tập." }, { status: 403 });
       const allowed: AttachmentKind[] = ["DOCUMENT", "IMAGE", "AUDIO", "VIDEO"];
       const saved = await validateAndSave(file, "materials", allowed);
+      return NextResponse.json({ ok: true, file: saved, url: `/api/files/${saved.storageKey}` });
+    }
+
+    if (scope === "chat") {
+      const classId = String(formData.get("classId") ?? "");
+      const ok = await canAccessClassChat(user, classId);
+      if (!ok) {
+        return NextResponse.json({ error: "Bạn không thuộc phòng chat của lớp này." }, { status: 403 });
+      }
+      const cls = await prisma.class.findUnique({ where: { id: classId }, select: { chatMuted: true } });
+      if (cls?.chatMuted && user.role === "STUDENT") {
+        return NextResponse.json({ error: "Giáo viên đang tạm khóa chat lớp." }, { status: 403 });
+      }
+      const allowed: AttachmentKind[] = ["IMAGE", "DOCUMENT"];
+      const saved = await validateAndSave(file, "chat", allowed);
       return NextResponse.json({ ok: true, file: saved, url: `/api/files/${saved.storageKey}` });
     }
 

@@ -50,28 +50,80 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       where: { status: "PUBLISHED" },
       orderBy: { updatedAt: "desc" },
       take: 4,
-      include: { category: true },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        summary: true,
+        type: true,
+        category: { select: { name: true } },
+      },
     }),
     prisma.writingChallenge.findFirst({
       orderBy: [{ isFeatured: "desc" }, { endsAt: "desc" }],
-      include: { _count: { select: { submissions: true } } },
+      select: {
+        id: true,
+        title: true,
+        prompt: true,
+        description: true,
+        endsAt: true,
+        _count: { select: { submissions: true } },
+      },
     }),
     prisma.publishedWork.findMany({
       where: { status: "VISIBLE" },
       orderBy: { publishedAt: "desc" },
       take: 4,
-      include: { author: { include: { profile: true, class: true } } },
+      select: {
+        id: true,
+        title: true,
+        genre: true,
+        excerpt: true,
+        publishedAt: true,
+        likeCount: true,
+        commentCount: true,
+        author: {
+          select: {
+            fullName: true,
+            profile: { select: { displayName: true, avatarUrl: true, avatarColor: true } },
+          },
+        },
+      },
     }),
     prisma.publishedWork.findMany({
       where: { status: "VISIBLE" },
       orderBy: [{ isFeatured: "desc" }, { likeCount: "desc" }, { viewCount: "desc" }],
       take: 3,
-      include: { author: { include: { profile: true, class: true } } },
+      select: {
+        id: true,
+        title: true,
+        genre: true,
+        likeCount: true,
+        viewCount: true,
+        author: {
+          select: {
+            fullName: true,
+            profile: { select: { displayName: true } },
+          },
+        },
+      },
     }),
     prisma.activity.findMany({
       orderBy: { createdAt: "desc" },
       take: 6,
-      include: { user: { include: { profile: true } } },
+      select: {
+        id: true,
+        message: true,
+        link: true,
+        createdAt: true,
+        user: {
+          select: {
+            username: true,
+            fullName: true,
+            profile: { select: { displayName: true, avatarUrl: true, avatarColor: true } },
+          },
+        },
+      },
     }),
   ]);
 
@@ -113,12 +165,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               {user.className ? `Lớp ${user.className} · ` : ""}
               Hôm nay bạn muốn đọc một tác phẩm cổ điển, tìm cảm hứng mới ở Trạm khám phá hay tiếp tục trang viết dang dở trong Xưởng sáng tác?
             </p>
-            <div className="mt-6 flex flex-wrap gap-2.5">
-              <Link href="/studio/new" className={buttonClasses({ variant: "accent" })}>
+            <div className="mt-6 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
+              <Link href="/studio/new" className={buttonClasses({ variant: "accent", className: "w-full sm:w-auto" })}>
                 <PenTool /> Bắt đầu sáng tác
               </Link>
-              <Link href="/discover" className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 text-sm font-medium text-white transition hover:bg-white/20">
-                <Sparkles className="size-4 text-orange" /> Gợi mở ý tưởng
+              <Link href="/discover" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/20 sm:w-auto">
+                <Sparkles className="size-4 shrink-0 text-orange" /> Gợi mở ý tưởng
               </Link>
             </div>
           </div>
@@ -183,11 +235,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <h2 className="mt-4 text-2xl font-semibold text-navy">{featuredChallenge.title}</h2>
             <p className="mt-2 font-display text-[16px] italic leading-relaxed text-navy-700">“{featuredChallenge.prompt}”</p>
             <p className="mt-2 text-sm text-muted">{featuredChallenge.description}</p>
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
-              <Link href={`/studio/new?challengeId=${featuredChallenge.id}`} className={buttonClasses({ variant: "primary", size: "sm" })}>
+            <div className="mt-5 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+              <Link href={`/studio/new?challengeId=${featuredChallenge.id}`} className={buttonClasses({ variant: "primary", size: "sm", className: "w-full sm:w-auto" })}>
                 <PenTool /> Tham gia viết ngay
               </Link>
-              <Link href="/discover#thu-thach" className={buttonClasses({ variant: "outline", size: "sm" })}>
+              <Link href="/discover#thu-thach" className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto" })}>
                 Xem tất cả thử thách
               </Link>
             </div>

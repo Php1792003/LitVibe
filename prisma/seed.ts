@@ -1302,6 +1302,57 @@ Câu 5: Nếu được đặt một câu hỏi trao đổi cùng thầy/cô và 
     void prepSub1;
   }
 
+  // 13. Starter Class Group Chat messages (idempotent)
+  const existingChatCount = await prisma.classChatMessage.count({ where: { classId: class8A1.id } });
+  if (existingChatCount === 0) {
+    const welcomeMsg = await prisma.classChatMessage.create({
+      data: {
+        classId: class8A1.id,
+        senderId: cohuong.id,
+        content:
+          "Chào cả lớp 8A1! Đây là phòng thảo luận chung của lớp mình trên LitVibe. Các em có thể trao đổi bài học, hỏi đáp khi soạn đề cương và chia sẻ cảm hứng sáng tác cùng cô và các bạn nhé!",
+        isPinned: true,
+        createdAt: new Date(Date.now() - 3600_000 * 6),
+      },
+    });
+    const studentReply = await prisma.classChatMessage.create({
+      data: {
+        classId: class8A1.id,
+        senderId: minhanh.id,
+        replyToId: welcomeMsg.id,
+        content: "Dạ em chào cô và các bạn ạ! Em vừa hoàn thành xong phần đề cương bài Thu điếu rồi, có bạn nào muốn cùng trao đổi câu hỏi phân tích nghệ thuật tả cảnh ngụ tình không?",
+        createdAt: new Date(Date.now() - 3600_000 * 4),
+      },
+    });
+    await prisma.classChatMessage.create({
+      data: {
+        classId: class8A1.id,
+        senderId: giabao.id,
+        replyToId: studentReply.id,
+        content: "Mình đang làm tới câu 4 đây Minh Anh ơi, lát mình đọc lại phần ghi chú trong Kho học liệu rồi thảo luận thêm nhé!",
+        createdAt: new Date(Date.now() - 3600_000 * 2),
+      },
+    });
+  }
+
+  // Starter reactions on the pinned welcome message (idempotent)
+  const existingChatReactionCount = await prisma.classChatReaction.count();
+  if (existingChatReactionCount === 0) {
+    const pinnedWelcome = await prisma.classChatMessage.findFirst({
+      where: { classId: class8A1.id, isPinned: true, isDeleted: false },
+      orderBy: { createdAt: "asc" },
+    });
+    if (pinnedWelcome) {
+      await prisma.classChatReaction.createMany({
+        data: [
+          { messageId: pinnedWelcome.id, userId: minhanh.id, emoji: "❤️" },
+          { messageId: pinnedWelcome.id, userId: giabao.id, emoji: "❤️" },
+          { messageId: pinnedWelcome.id, userId: minhanh.id, emoji: "👍" },
+        ],
+      });
+    }
+  }
+
   console.log("✅ Khởi tạo dữ liệu mẫu LitVibe hoàn tất!");
   console.log("   Tài khoản mặc định (mật khẩu: LitVibe@2026): admin | cohuong | thayminh | minhanh | giabao | khanhlinh | ducanh");
 }

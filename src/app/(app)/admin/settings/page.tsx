@@ -76,7 +76,7 @@ export default async function AdminSettingsPage() {
           </div>
         </Card>
 
-        <SubmitButton size="lg" pendingText="Đang lưu cấu hình...">
+        <SubmitButton size="lg" pendingText="Đang lưu cấu hình..." className="w-full sm:w-auto">
           <Save /> Lưu toàn bộ cấu hình
         </SubmitButton>
       </ActionForm>

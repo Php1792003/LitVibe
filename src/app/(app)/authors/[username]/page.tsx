@@ -226,13 +226,13 @@ export default async function AuthorPortfolioPage({ params }: { params: Promise<
 
       {/* Published Works Showcase */}
       <section className="space-y-4">
-        <div className="flex items-end justify-between">
+        <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="eyebrow">Tủ sách cá nhân</p>
             <h2 className="mt-1 text-2xl font-semibold text-navy">Tác phẩm đã công bố ({author.publishedWorks.length})</h2>
           </div>
           {isOwner && (
-            <Link href="/studio/new" className={buttonClasses({ variant: "outline", size: "sm" })}>
+            <Link href="/studio/new" className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto" })}>
               + Sáng tác mới
             </Link>
           )}

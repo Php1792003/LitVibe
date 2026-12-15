@@ -50,20 +50,40 @@ export default async function LibraryPage({
   if (genre) where.genre = genre;
   if (q) where.searchText = { contains: normalizeText(q) };
 
-  const [categories, materials, progressList, bookmarks, totalPublished, completedCount] = await Promise.all([
-    prisma.learningCategory.findMany({ orderBy: { order: "asc" } }),
+  const [categories, materials, progressList, bookmarks, totalPublished] = await Promise.all([
+    prisma.learningCategory.findMany({
+      orderBy: { order: "asc" },
+      select: { id: true, name: true },
+    }),
     prisma.learningMaterial.findMany({
       where,
       orderBy: [{ category: { order: "asc" } }, { createdAt: "desc" }],
-      include: { category: true, _count: { select: { exercises: true } } },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        summary: true,
+        type: true,
+        workAuthor: true,
+        durationMinutes: true,
+        fileKey: true,
+        category: { select: { name: true } },
+        _count: { select: { exercises: true } },
+      },
     }),
-    prisma.studentProgress.findMany({ where: { userId: user.id } }),
-    prisma.materialBookmark.findMany({ where: { userId: user.id } }),
+    prisma.studentProgress.findMany({
+      where: { userId: user.id },
+      select: { materialId: true, status: true },
+    }),
+    prisma.materialBookmark.findMany({
+      where: { userId: user.id },
+      select: { materialId: true, kind: true },
+    }),
     prisma.learningMaterial.count({ where: { status: "PUBLISHED" } }),
-    prisma.studentProgress.count({ where: { userId: user.id, status: "COMPLETED" } }),
   ]);
 
   const progressMap = new Map(progressList.map((p) => [p.materialId, p]));
+  const completedCount = progressList.filter((p) => p.status === "COMPLETED").length;
   const favSet = new Set(bookmarks.filter((b) => b.kind === "FAVORITE").map((b) => b.materialId));
   const savedSet = new Set(bookmarks.filter((b) => b.kind === "SAVED").map((b) => b.materialId));
   const pct = totalPublished > 0 ? Math.round((completedCount / totalPublished) * 100) : 0;
@@ -132,11 +152,11 @@ export default async function LibraryPage({
           ))}
         </Select>
         <div className="flex gap-2">
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="primary" className="flex-1 md:flex-none">
             <Filter /> Lọc
           </Button>
           {(q || category || genre || type !== "ALL") && (
-            <Link href="/library" className={buttonClasses({ variant: "ghost" })}>
+            <Link href="/library" className={buttonClasses({ variant: "ghost", className: "shrink-0" })}>
               Xóa lọc
             </Link>
           )}

@@ -158,7 +158,7 @@ export function SubmissionEditor({
             <input type="hidden" name="id" value={submissionId} />
 
             {/* Left column: Writing Canvas */}
-            <Card className="p-6 space-y-5">
+            <Card className="space-y-5 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Badge tone="orange">{genreMeta.label}</Badge>
@@ -283,10 +283,10 @@ export function SubmissionEditor({
                 </Field>
 
                 <div className="flex flex-col gap-2.5 border-t border-line pt-4">
-                  <SubmitButton name="intent" value="draft" variant="outline" pendingText="Đang lưu bản nháp...">
+                  <SubmitButton name="intent" value="draft" variant="outline" pendingText="Đang lưu bản nháp..." className="w-full">
                     <Save /> Lưu bản nháp
                   </SubmitButton>
-                  <SubmitButton name="intent" value="submit" variant="primary" pendingText="Đang gửi giáo viên...">
+                  <SubmitButton name="intent" value="submit" variant="primary" pendingText="Đang gửi giáo viên..." className="w-full">
                     <Send /> Gửi giáo viên phê duyệt
                   </SubmitButton>
                 </div>

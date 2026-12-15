@@ -60,7 +60,7 @@ export function Dialog({
       <div className="absolute inset-0 bg-navy-900/60 backdrop-blur-[6px] animate-fade-in" onClick={onClose} />
       <div
         className={cn(
-          "relative max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white p-6 ring-1 ring-navy/10 shadow-[0_24px_64px_-12px_rgba(15,31,54,0.38)] animate-fade-up sm:max-w-lg sm:rounded-2xl",
+          "relative max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] ring-1 ring-navy/10 shadow-[0_24px_64px_-12px_rgba(15,31,54,0.38)] animate-fade-up sm:max-w-lg sm:rounded-2xl sm:p-6",
           className,
         )}
       >
@@ -198,7 +198,7 @@ export function ConfirmSubmit({
 
               {/* Modal surface */}
               <div className="relative w-full overflow-hidden rounded-t-2xl bg-white ring-1 ring-navy/10 shadow-[0_24px_64px_-12px_rgba(15,31,54,0.42)] animate-fade-up sm:max-w-[460px] sm:rounded-2xl">
-                <div className="p-6">
+                <div className="p-5 sm:p-6">
                   {/* Top icon & close row */}
                   <div className="flex items-start justify-between gap-4">
                     <div
@@ -267,18 +267,18 @@ export function ConfirmSubmit({
                 </div>
 
                 {/* Executive footer */}
-                <div className="flex flex-col-reverse gap-2.5 border-t border-line bg-paper/90 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col-reverse gap-2.5 border-t border-line bg-paper/90 px-5 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
                   <span className="hidden text-[11px] text-muted/75 sm:inline">
                     Nhấn <kbd className="rounded border border-line bg-white px-1.5 py-0.5 font-mono text-[10px] text-navy">Esc</kbd> để hủy
                   </span>
-                  <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                  <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
                     <Button
                       type="button"
                       variant="outline"
                       size="md"
                       disabled={pending}
                       onClick={() => setOpen(false)}
-                      className="h-10 px-4"
+                      className="min-h-10 w-full px-4 sm:w-auto"
                     >
                       {cancelText}
                     </Button>
@@ -288,7 +288,7 @@ export function ConfirmSubmit({
                       disabled={pending}
                       onClick={handleConfirm}
                       className={cn(
-                        "h-10 px-4 text-white shadow-sm",
+                        "min-h-10 w-full px-4 text-white shadow-sm sm:w-auto",
                         resolvedTone === "warning"
                           ? "bg-navy hover:bg-navy-700"
                           : "bg-[#C53B3B] hover:bg-[#A92E2E]",

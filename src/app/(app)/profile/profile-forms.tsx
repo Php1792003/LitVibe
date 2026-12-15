@@ -115,7 +115,7 @@ export function ProfileForms({
                   label="Công khai Hồ sơ tác giả với các bạn trong cộng đồng LitVibe"
                 />
               </div>
-              <SubmitButton pendingText="Đang lưu...">
+              <SubmitButton pendingText="Đang lưu..." className="w-full sm:w-auto">
                 <Save /> Lưu thay đổi hồ sơ
               </SubmitButton>
             </>

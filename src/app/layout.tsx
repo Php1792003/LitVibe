@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { NavigationLoader } from "@/components/ui/navigation-loader";
 import "@fontsource-variable/fraunces/opsz.css";
 import "@fontsource-variable/fraunces/opsz-italic.css";
 import "@fontsource/be-vietnam-pro/400.css";
@@ -20,7 +21,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const DEV_EXT_CLEANUP = `(function(){try{var c=0;var clean=function(el){if(!el||!el.attributes)return;for(var i=el.attributes.length-1;i>=0;i--){var n=el.attributes[i].name;if(n==='bis_skin_checked'||n==='bis_register'||n.indexOf('__processed_')===0){el.removeAttribute(n);c++;}}};var sweep=function(){document.querySelectorAll('[bis_skin_checked],[bis_register]').forEach(clean);};sweep();var obs=new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){clean(ms[i].target);if(c>3000){obs.disconnect();return;}}});obs.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['bis_skin_checked','bis_register']});window.addEventListener('load',function(){sweep();setTimeout(function(){obs.disconnect();},2500);});}catch(e){}})();`;
+const DEV_EXT_CLEANUP = `(function(){try{var bad=function(n){return n==='bis_skin_checked'||n==='bis_register'||n==='bis_size'||n==='bis_id'||n.indexOf('__processed_')===0;};var clean=function(el){if(!el||!el.attributes)return;for(var i=el.attributes.length-1;i>=0;i--){var n=el.attributes[i].name;if(bad(n))el.removeAttribute(n);}};var sweep=function(root){var r=root||document;if(r.nodeType===1)clean(r);if(r.querySelectorAll){r.querySelectorAll('[bis_skin_checked],[bis_register],[bis_size],[bis_id]').forEach(clean);}};sweep();document.addEventListener('readystatechange',function(){sweep();});document.addEventListener('DOMContentLoaded',function(){sweep();});var obs=new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='attributes'){clean(m.target);}else if(m.addedNodes){for(var j=0;j<m.addedNodes.length;j++){if(m.addedNodes[j].nodeType===1)sweep(m.addedNodes[j]);}}}});obs.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['bis_skin_checked','bis_register','bis_size','bis_id']});window.addEventListener('load',function(){sweep();setTimeout(function(){obs.disconnect();},4000);});}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </head>
       )}
       <body suppressHydrationWarning>
+        <NavigationLoader />
         {children}
         <Toaster
           position="top-center"

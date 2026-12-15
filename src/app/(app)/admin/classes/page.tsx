@@ -161,7 +161,7 @@ export default async function AdminClassesPage() {
                       </Select>
                     </Field>
                     <div className="lg:pt-6">
-                      <SubmitButton size="sm" variant="outline" pendingText="Đang lưu...">Cập nhật</SubmitButton>
+                      <SubmitButton size="sm" variant="outline" pendingText="Đang lưu..." className="w-full lg:w-auto">Cập nhật</SubmitButton>
                     </div>
                   </ActionForm>
                 </Card>

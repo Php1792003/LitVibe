@@ -26,52 +26,94 @@ export default async function PrepHubPage({ searchParams }: { searchParams: Prom
   const { tab = "outlines" } = await searchParams;
   const staff = isStaff(user.role);
 
-  const [outlines, peerGrants, classShared] = await Promise.all([
-    prisma.studyOutline.findMany({
-      where: {
-        status: "OPEN",
-        ...(staff ? {} : user.classId ? { classId: user.classId } : { createdById: user.id }),
-      },
-      orderBy: { createdAt: "desc" },
-      include: {
-        class: true,
-        assignedTeacher: { include: { profile: true } },
-        submissions: { where: { studentId: user.id } },
-        _count: { select: { submissions: true } },
-      },
-    }),
-    prisma.prepPeerPermission.findMany({
-      where: { reviewerId: user.id, submission: { status: { not: "DRAFT" }, outline: { status: "OPEN" } } },
-      orderBy: { createdAt: "desc" },
-      include: {
-        grantedBy: { include: { profile: true } },
-        submission: {
-          include: {
-            outline: { include: { class: true } },
-            student: { include: { profile: true } },
-            peerReviews: { where: { reviewerId: user.id } },
-          },
-        },
-      },
-    }),
+  const outlineWhere = {
+    status: "OPEN",
+    ...(staff ? {} : user.classId ? { classId: user.classId } : { createdById: user.id }),
+  };
+  const peerWhere = {
+    reviewerId: user.id,
+    submission: { status: { not: "DRAFT" }, outline: { status: "OPEN" } },
+  };
+  const sharedWhere =
     user.classId || staff
-      ? prisma.prepSubmission.findMany({
-          where: {
-            visibility: "CLASS_SHARED",
-            status: { not: "DRAFT" },
-            outline: {
-              status: "OPEN",
-              ...(staff ? {} : { classId: user.classId! }),
+      ? {
+          visibility: "CLASS_SHARED",
+          status: { not: "DRAFT" },
+          outline: {
+            status: "OPEN",
+            ...(staff ? {} : { classId: user.classId! }),
+          },
+        }
+      : null;
+
+  const [outlines, outlinesCount, peerGrants, peerCount, classShared, sharedCount] = await Promise.all([
+    tab === "outlines"
+      ? prisma.studyOutline.findMany({
+          where: outlineWhere,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            title: true,
+            lessonPeriod: true,
+            description: true,
+            questions: true,
+            dueDate: true,
+            class: { select: { name: true } },
+            assignedTeacher: { select: { fullName: true, profile: { select: { displayName: true } } } },
+            submissions: {
+              where: { studentId: user.id },
+              select: { id: true, status: true, visibility: true },
             },
           },
+        })
+      : Promise.resolve([]),
+    prisma.studyOutline.count({ where: outlineWhere }),
+    tab === "peer"
+      ? prisma.prepPeerPermission.findMany({
+          where: peerWhere,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            canReview: true,
+            grantedBy: { select: { fullName: true, profile: { select: { displayName: true } } } },
+            submission: {
+              select: {
+                id: true,
+                outline: { select: { title: true } },
+                student: {
+                  select: {
+                    fullName: true,
+                    profile: { select: { displayName: true, avatarUrl: true, avatarColor: true } },
+                  },
+                },
+                peerReviews: { where: { reviewerId: user.id }, select: { id: true } },
+              },
+            },
+          },
+        })
+      : Promise.resolve([]),
+    prisma.prepPeerPermission.count({ where: peerWhere }),
+    tab === "shared" && sharedWhere
+      ? prisma.prepSubmission.findMany({
+          where: sharedWhere,
           orderBy: { updatedAt: "desc" },
-          include: {
-            outline: { include: { class: true } },
-            student: { include: { profile: true } },
+          select: {
+            id: true,
+            teacherRating: true,
+            allowClassReview: true,
+            updatedAt: true,
+            outline: { select: { title: true, class: { select: { name: true } } } },
+            student: {
+              select: {
+                fullName: true,
+                profile: { select: { displayName: true, avatarUrl: true, avatarColor: true } },
+              },
+            },
             _count: { select: { peerReviews: true } },
           },
         })
-      : [],
+      : Promise.resolve([]),
+    sharedWhere ? prisma.prepSubmission.count({ where: sharedWhere }) : Promise.resolve(0),
   ]);
 
   return (
@@ -81,13 +123,13 @@ export default async function PrepHubPage({ searchParams }: { searchParams: Prom
         title="Soạn bài theo đề cương"
         description="Upload đề cương để AI tạo form trả lời câu hỏi, nộp bài thông báo trực tiếp tới giáo viên phụ trách tiết Văn. Mỗi bài soạn mặc định ở chế độ riêng tư và chỉ chia sẻ khi giáo viên cấp quyền."
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
             {staff && (
-              <Link href="/teacher/prep" className={buttonClasses({ variant: "outline" })}>
+              <Link href="/teacher/prep" className={buttonClasses({ variant: "outline", className: "w-full sm:w-auto" })}>
                 Quản lý & Chấm bài soạn (GV)
               </Link>
             )}
-            <Link href="/prep/new" className={buttonClasses({ variant: "primary" })}>
+            <Link href="/prep/new" className={buttonClasses({ variant: "primary", className: "w-full sm:w-auto" })}>
               <Plus /> Upload đề cương & Tạo form AI
             </Link>
           </div>
@@ -97,9 +139,9 @@ export default async function PrepHubPage({ searchParams }: { searchParams: Prom
       <LinkTabs
         active={tab}
         tabs={[
-          { key: "outlines", label: "Đề cương soạn bài", count: outlines.length, href: "/prep?tab=outlines" },
-          { key: "peer", label: "Được mời đánh giá", count: peerGrants.length, href: "/prep?tab=peer" },
-          { key: "shared", label: "Bài soạn lớp chia sẻ", count: classShared.length, href: "/prep?tab=shared" },
+          { key: "outlines", label: "Đề cương soạn bài", count: outlinesCount, href: "/prep?tab=outlines" },
+          { key: "peer", label: "Được mời đánh giá", count: peerCount, href: "/prep?tab=peer" },
+          { key: "shared", label: "Bài soạn lớp chia sẻ", count: sharedCount, href: "/prep?tab=shared" },
         ]}
       />
 
@@ -153,12 +195,12 @@ export default async function PrepHubPage({ searchParams }: { searchParams: Prom
                     )}
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <Link href={`/prep/${ol.id}`} className={buttonClasses({ variant: "primary", size: "sm" })}>
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                    <Link href={`/prep/${ol.id}`} className={buttonClasses({ variant: "primary", size: "sm", className: "w-full sm:w-auto" })}>
                       {mySub ? "Mở form & Cập nhật bài soạn" : "Bắt đầu soạn bài"} <ArrowRight />
                     </Link>
                     {mySub && (
-                      <Link href={`/prep/submissions/${mySub.id}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+                      <Link href={`/prep/submissions/${mySub.id}`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto" })}>
                         Xem bài & Nhận xét
                       </Link>
                     )}
@@ -197,7 +239,7 @@ export default async function PrepHubPage({ searchParams }: { searchParams: Prom
                     </span>
                   </div>
                   <div className="mt-4">
-                    <Link href={`/prep/submissions/${s.id}`} className={buttonClasses({ variant: "primary", size: "sm" })}>
+                    <Link href={`/prep/submissions/${s.id}`} className={buttonClasses({ variant: "primary", size: "sm", className: "w-full sm:w-auto" })}>
                       {g.canReview ? (alreadyReviewed ? "Xem / Sửa đánh giá" : "Vào xem & Đánh giá ngay") : "Mở xem bài soạn"} <ArrowRight />
                     </Link>
                   </div>
@@ -234,7 +276,7 @@ export default async function PrepHubPage({ searchParams }: { searchParams: Prom
                     </span>
                   </div>
                   <div className="mt-4">
-                    <Link href={`/prep/submissions/${s.id}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+                    <Link href={`/prep/submissions/${s.id}`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto" })}>
                       Xem bài soạn tham khảo <ArrowRight />
                     </Link>
                   </div>

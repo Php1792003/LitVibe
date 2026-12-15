@@ -74,21 +74,21 @@ export default async function TeacherModerationPage({ searchParams }: { searchPa
                     </div>
                   </div>
                   <p className="mt-3 rounded-lg bg-paper p-3 text-sm text-ink">{c.content}</p>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <form action={moderateCommentAction}>
+                  <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>form]:w-full sm:[&>form]:w-auto">
+                    <form action={moderateCommentAction} className="col-span-2 sm:col-span-1">
                       <input type="hidden" name="id" value={c.id} />
                       <input type="hidden" name="action" value="APPROVE" />
-                      <SubmitButton size="sm" variant="primary"><Check /> Duyệt hiển thị</SubmitButton>
+                      <SubmitButton size="sm" variant="primary" className="w-full sm:w-auto"><Check /> Duyệt hiển thị</SubmitButton>
                     </form>
                     <form action={moderateCommentAction}>
                       <input type="hidden" name="id" value={c.id} />
                       <input type="hidden" name="action" value="HIDE" />
-                      <SubmitButton size="sm" variant="outline"><EyeOff /> Ẩn</SubmitButton>
+                      <SubmitButton size="sm" variant="outline" className="w-full sm:w-auto"><EyeOff /> Ẩn</SubmitButton>
                     </form>
                     <form action={moderateCommentAction}>
                       <input type="hidden" name="id" value={c.id} />
                       <input type="hidden" name="action" value="DELETE" />
-                      <ConfirmSubmit size="sm" variant="danger" message="Xóa vĩnh viễn bình luận này?"><Trash2 /> Xóa</ConfirmSubmit>
+                      <ConfirmSubmit size="sm" variant="danger" className="w-full sm:w-auto" message="Xóa vĩnh viễn bình luận này?"><Trash2 /> Xóa</ConfirmSubmit>
                     </form>
                   </div>
                 </Card>
@@ -101,16 +101,16 @@ export default async function TeacherModerationPage({ searchParams }: { searchPa
                     <span className="text-muted">· {timeAgo(r.createdAt)}</span>
                   </div>
                   <p className="mt-3 rounded-lg bg-paper p-3 text-sm text-ink">{r.content}</p>
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>form]:w-full sm:[&>form]:w-auto">
                     <form action={moderateReplyAction}>
                       <input type="hidden" name="id" value={r.id} />
                       <input type="hidden" name="action" value="APPROVE" />
-                      <SubmitButton size="sm"><Check /> Duyệt</SubmitButton>
+                      <SubmitButton size="sm" className="w-full sm:w-auto"><Check /> Duyệt</SubmitButton>
                     </form>
                     <form action={moderateReplyAction}>
                       <input type="hidden" name="id" value={r.id} />
                       <input type="hidden" name="action" value="DELETE" />
-                      <ConfirmSubmit size="sm" variant="danger" message="Xóa câu trả lời này?"><Trash2 /> Xóa</ConfirmSubmit>
+                      <ConfirmSubmit size="sm" variant="danger" className="w-full sm:w-auto" message="Xóa câu trả lời này?"><Trash2 /> Xóa</ConfirmSubmit>
                     </form>
                   </div>
                 </Card>
@@ -133,16 +133,16 @@ export default async function TeacherModerationPage({ searchParams }: { searchPa
                   <span className="text-muted">· Báo cáo bởi {rep.reporter.profile?.displayName ?? rep.reporter.fullName} · {timeAgo(rep.createdAt)}</span>
                 </div>
                 {rep.details && <p className="mt-2 text-sm text-ink">{rep.details}</p>}
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap [&>form]:w-full sm:[&>form]:w-auto">
                   <form action={resolveReportAction}>
                     <input type="hidden" name="id" value={rep.id} />
                     <input type="hidden" name="resolution" value="RESOLVED_HIDE" />
-                    <SubmitButton size="sm" variant="danger"><EyeOff /> Ẩn nội dung & Đóng báo cáo</SubmitButton>
+                    <SubmitButton size="sm" variant="danger" className="w-full sm:w-auto"><EyeOff /> Ẩn nội dung & Đóng báo cáo</SubmitButton>
                   </form>
                   <form action={resolveReportAction}>
                     <input type="hidden" name="id" value={rep.id} />
                     <input type="hidden" name="resolution" value="DISMISSED" />
-                    <SubmitButton size="sm" variant="outline">Bỏ qua (hợp lệ)</SubmitButton>
+                    <SubmitButton size="sm" variant="outline" className="w-full sm:w-auto">Bỏ qua (hợp lệ)</SubmitButton>
                   </form>
                 </div>
               </Card>
@@ -152,56 +152,101 @@ export default async function TeacherModerationPage({ searchParams }: { searchPa
       )}
 
       {tab === "works" && (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-line bg-paper text-xs uppercase text-muted">
-                <tr>
-                  <th className="px-5 py-3">Tác phẩm</th>
-                  <th className="px-4 py-3">Tác giả</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {recentWorks.map((w) => (
-                  <tr key={w.id}>
-                    <td className="px-5 py-3.5">
-                      <Link href={`/forum/${w.id}`} className="font-semibold text-navy hover:text-orange-700">{w.title}</Link>
-                      <p className="text-xs text-muted">{genreLabel(w.genre)} · {w.likeCount} thích · {w.commentCount} bình luận</p>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-muted">
-                      {w.author.profile?.displayName ?? w.author.fullName}
-                      {w.author.class ? ` (${w.author.class.name})` : ""}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-wrap gap-1.5">
-                        <Badge tone={w.status === "VISIBLE" ? "green" : "red"}>{w.status === "VISIBLE" ? "Đang hiển thị" : "Đang ẩn"}</Badge>
-                        {w.isFeatured && <Badge tone="orange"><Flame /> Nổi bật</Badge>}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="inline-flex gap-1.5">
-                        <form action={toggleWorkVisibilityAction}>
-                          <input type="hidden" name="id" value={w.id} />
-                          <input type="hidden" name="field" value="featured" />
-                          <SubmitButton size="sm" variant="outline">{w.isFeatured ? "Bỏ nổi bật" : "Đặt nổi bật"}</SubmitButton>
-                        </form>
-                        <form action={toggleWorkVisibilityAction}>
-                          <input type="hidden" name="id" value={w.id} />
-                          <input type="hidden" name="field" value="status" />
-                          <SubmitButton size="sm" variant="ghost">
-                            {w.status === "VISIBLE" ? <><EyeOff /> Ẩn</> : <><Eye /> Hiện</>}
-                          </SubmitButton>
-                        </form>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <>
+          {/* Mobile Card List (< md) */}
+          <div className="space-y-3 md:hidden">
+            {recentWorks.map((w) => (
+              <Card key={w.id} className="p-4">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge tone={w.status === "VISIBLE" ? "green" : "red"}>
+                    {w.status === "VISIBLE" ? "Đang hiển thị" : "Đang ẩn"}
+                  </Badge>
+                  {w.isFeatured && (
+                    <Badge tone="orange">
+                      <Flame /> Nổi bật
+                    </Badge>
+                  )}
+                  <Badge tone="outline">{genreLabel(w.genre)}</Badge>
+                </div>
+                <Link href={`/forum/${w.id}`} className="mt-2.5 block text-base font-semibold leading-snug text-navy hover:text-orange-700">
+                  {w.title}
+                </Link>
+                <p className="mt-1 text-xs text-muted">
+                  Tác giả: <b className="text-navy">{w.author.profile?.displayName ?? w.author.fullName}</b>
+                  {w.author.class ? ` (${w.author.class.name})` : ""} · {w.likeCount} thích · {w.commentCount} bình luận
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2 [&>form]:w-full">
+                  <form action={toggleWorkVisibilityAction}>
+                    <input type="hidden" name="id" value={w.id} />
+                    <input type="hidden" name="field" value="featured" />
+                    <SubmitButton size="sm" variant="outline" className="w-full whitespace-nowrap">
+                      {w.isFeatured ? "Bỏ nổi bật" : "Đặt nổi bật"}
+                    </SubmitButton>
+                  </form>
+                  <form action={toggleWorkVisibilityAction}>
+                    <input type="hidden" name="id" value={w.id} />
+                    <input type="hidden" name="field" value="status" />
+                    <SubmitButton size="sm" variant="subtle" className="w-full whitespace-nowrap">
+                      {w.status === "VISIBLE" ? <><EyeOff /> Ẩn bài</> : <><Eye /> Hiện lại</>}
+                    </SubmitButton>
+                  </form>
+                </div>
+              </Card>
+            ))}
           </div>
-        </Card>
+
+          {/* Desktop Data Table (>= md) */}
+          <Card className="hidden overflow-hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[700px] text-left text-sm">
+                <thead className="border-b border-line bg-paper text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  <tr>
+                    <th className="whitespace-nowrap px-5 py-3.5">Tác phẩm</th>
+                    <th className="whitespace-nowrap px-4 py-3.5">Tác giả</th>
+                    <th className="whitespace-nowrap px-4 py-3.5">Trạng thái</th>
+                    <th className="whitespace-nowrap px-5 py-3.5 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {recentWorks.map((w) => (
+                    <tr key={w.id} className="transition-colors hover:bg-paper/60">
+                      <td className="px-5 py-3.5">
+                        <Link href={`/forum/${w.id}`} className="font-semibold text-navy hover:text-orange-700">{w.title}</Link>
+                        <p className="text-xs text-muted">{genreLabel(w.genre)} · {w.likeCount} thích · {w.commentCount} bình luận</p>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted">
+                        {w.author.profile?.displayName ?? w.author.fullName}
+                        {w.author.class ? ` (${w.author.class.name})` : ""}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge tone={w.status === "VISIBLE" ? "green" : "red"}>{w.status === "VISIBLE" ? "Đang hiển thị" : "Đang ẩn"}</Badge>
+                          {w.isFeatured && <Badge tone="orange"><Flame /> Nổi bật</Badge>}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                        <div className="inline-flex gap-1.5">
+                          <form action={toggleWorkVisibilityAction}>
+                            <input type="hidden" name="id" value={w.id} />
+                            <input type="hidden" name="field" value="featured" />
+                            <SubmitButton size="sm" variant="outline" className="whitespace-nowrap">{w.isFeatured ? "Bỏ nổi bật" : "Đặt nổi bật"}</SubmitButton>
+                          </form>
+                          <form action={toggleWorkVisibilityAction}>
+                            <input type="hidden" name="id" value={w.id} />
+                            <input type="hidden" name="field" value="status" />
+                            <SubmitButton size="sm" variant="ghost" className="whitespace-nowrap">
+                              {w.status === "VISIBLE" ? <><EyeOff /> Ẩn</> : <><Eye /> Hiện</>}
+                            </SubmitButton>
+                          </form>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </>
       )}
     </div>
   );

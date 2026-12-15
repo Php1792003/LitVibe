@@ -59,6 +59,7 @@
   body {
     @apply bg-cream text-ink font-sans antialiased;
     font-feature-settings: "ss01";
+    overflow-x: clip;
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-serif);
@@ -106,9 +107,10 @@
 
   /* Long-form literary reading */
   .prose-lit {
-    @apply text-[17px] leading-[1.85] text-ink;
+    @apply text-[15.5px] leading-[1.8] text-ink sm:text-[17px] sm:leading-[1.85];
     font-family: var(--font-serif);
     font-variation-settings: "opsz" 14;
+    overflow-wrap: break-word;
   }
   .prose-lit > * + * { margin-top: 1em; }
   .prose-lit h2 { @apply mt-8 text-2xl font-semibold text-navy; }
@@ -151,6 +153,22 @@
     border-radius: 6px;
     margin-bottom: 0 !important;
   }
+}
+
+@keyframes lv-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.animate-lv-indeterminate {
+  animation: lv-indeterminate 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

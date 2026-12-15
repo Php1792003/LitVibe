@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { ArrowLeft, Clock, Download, Eye, FileText, PenTool, User } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUser, isStaff } from "@/lib/auth";
@@ -31,22 +32,28 @@ export default async function MaterialDetailPage({ params }: { params: Promise<{
 
   if (!material || (material.status !== "PUBLISHED" && !isStaff(user.role))) notFound();
 
-  // Increment view count & touch IN_PROGRESS if not started yet
-  await Promise.all([
-    prisma.learningMaterial.update({ where: { id: material.id }, data: { viewCount: { increment: 1 } } }),
+  // Increment view count non-blocking after response streams; fetch bookmarks, progress & related in ONE batch
+  after(async () => {
+    await prisma.learningMaterial
+      .update({ where: { id: material.id }, data: { viewCount: { increment: 1 } } })
+      .catch(() => {});
+  });
+
+  const [progress, bookmarks, related] = await Promise.all([
     prisma.studentProgress.upsert({
       where: { userId_materialId: { userId: user.id, materialId: material.id } },
       update: { lastViewedAt: new Date() },
       create: { userId: user.id, materialId: material.id, status: "IN_PROGRESS", percent: 30 },
+      select: { status: true, percent: true },
     }),
-  ]);
-
-  const [bookmarks, progress, related] = await Promise.all([
-    prisma.materialBookmark.findMany({ where: { userId: user.id, materialId: material.id } }),
-    prisma.studentProgress.findUnique({ where: { userId_materialId: { userId: user.id, materialId: material.id } } }),
+    prisma.materialBookmark.findMany({
+      where: { userId: user.id, materialId: material.id },
+      select: { kind: true },
+    }),
     prisma.learningMaterial.findMany({
       where: { status: "PUBLISHED", categoryId: material.categoryId, id: { not: material.id } },
       take: 3,
+      select: { id: true, slug: true, type: true, title: true, summary: true },
     }),
   ]);
 
@@ -55,8 +62,8 @@ export default async function MaterialDetailPage({ params }: { params: Promise<{
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 animate-fade-up">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/library" className={buttonClasses({ variant: "ghost", size: "sm" })}>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <Link href="/library" className={buttonClasses({ variant: "ghost", size: "sm", className: "self-start" })}>
           <ArrowLeft /> Quay lại Kho học liệu
         </Link>
         <MaterialActions
@@ -106,7 +113,7 @@ export default async function MaterialDetailPage({ params }: { params: Promise<{
               </div>
               <a
                 href={`/api/files/${material.fileKey}?download=1`}
-                className={buttonClasses({ variant: "primary", size: "sm" })}
+                className={buttonClasses({ variant: "primary", size: "sm", className: "w-full sm:w-auto" })}
               >
                 <Download /> Tải tài liệu
               </a>
@@ -137,11 +144,11 @@ export default async function MaterialDetailPage({ params }: { params: Promise<{
               <p className="text-sm font-semibold text-navy">Bạn có cảm hứng sau khi đọc học liệu này?</p>
               <p className="text-xs text-muted">Mở Xưởng sáng tác để viết bài cảm nhận hoặc ghi nhanh vào Sổ tay ý tưởng.</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Link href={`/studio/new?topic=${encodeURIComponent(material.title)}`} className={buttonClasses({ variant: "primary", size: "sm" })}>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+              <Link href={`/studio/new?topic=${encodeURIComponent(material.title)}`} className={buttonClasses({ variant: "primary", size: "sm", className: "w-full sm:w-auto" })}>
                 <PenTool /> Viết bài cảm nhận
               </Link>
-              <Link href={`/discover?q=${encodeURIComponent(material.workAuthor || material.genre || "")}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+              <Link href={`/discover?q=${encodeURIComponent(material.workAuthor || material.genre || "")}`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto" })}>
                 Khám phá ý tưởng liên quan
               </Link>
             </div>

@@ -5,6 +5,7 @@
   "description": "LitVibe – Chạm vào văn học, đánh thức sáng tạo. Nền tảng văn học số cho học sinh lớp 8.",
   "scripts": {
     "dev": "next dev",
+    "dev:turbo": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

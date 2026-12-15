@@ -102,6 +102,13 @@ export function OutlineDocViewer({
   const [viewMode, setViewMode] = React.useState<"ORIGINAL" | "TEXT">("ORIGINAL");
   const [zoom, setZoom] = React.useState(0.82);
   const [fullscreen, setFullscreen] = React.useState(false);
+
+  // Use a comfortable default zoom on narrow phone screens
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 640) {
+      setZoom(0.55);
+    }
+  }, []);
   const [loading, setLoading] = React.useState(kind === "DOCX");
   const [error, setError] = React.useState<string | null>(null);
   const [pdfBlobUrl, setPdfBlobUrl] = React.useState<string | null>(null);
@@ -196,16 +203,16 @@ export function OutlineDocViewer({
   const resolvedPdfUrl = pdfBlobUrl ?? fileUrl ?? null;
 
   const renderToolbar = (inModal: boolean) => (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-4 py-2.5">
-      <div className="flex min-w-0 items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-3 py-2 sm:px-4 sm:py-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy">
           <FileText className="size-4" />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold text-navy" title={displayName}>
             {displayName}
           </p>
-          <div className="flex items-center gap-1.5">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <Badge tone={kind === "DOCX" ? "blue" : kind === "PDF" ? "orange" : "neutral"} className="px-1.5 py-0 text-[10px]">
               {kind === "DOCX" ? "Word (.docx)" : kind === "PDF" ? "PDF" : "Văn bản đề cương"}
             </Badge>
@@ -222,22 +229,22 @@ export function OutlineDocViewer({
         </div>
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1.5">
         {kind === "DOCX" && viewMode === "ORIGINAL" && (
-          <div className="mr-1 inline-flex items-center rounded-lg border border-line bg-paper p-0.5">
+          <div className="inline-flex items-center rounded-lg border border-line bg-paper p-0.5">
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.max(0.55, Number((z - 0.1).toFixed(2))))}
-              className="rounded p-1 text-navy hover:bg-white"
+              onClick={() => setZoom((z) => Math.max(0.4, Number((z - 0.1).toFixed(2))))}
+              className="rounded p-1.5 text-navy hover:bg-white sm:p-1"
               title="Thu nhỏ"
             >
               <ZoomOut className="size-3.5" />
             </button>
-            <span className="min-w-[40px] text-center text-[11px] font-semibold text-navy">{Math.round(zoom * 100)}%</span>
+            <span className="min-w-[38px] text-center text-[11px] font-semibold text-navy">{Math.round(zoom * 100)}%</span>
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
-              className="rounded p-1 text-navy hover:bg-white"
+              className="rounded p-1.5 text-navy hover:bg-white sm:p-1"
               title="Phóng to"
             >
               <ZoomIn className="size-3.5" />
@@ -248,7 +255,7 @@ export function OutlineDocViewer({
         {fileUrl && (
           <a
             href={`${fileUrl}?download=1`}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[11.5px] font-medium text-navy hover:bg-cream"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[11.5px] font-medium text-navy hover:bg-cream"
             title="Tải tệp đề cương về máy"
           >
             <Download className="size-3.5" />
@@ -259,7 +266,7 @@ export function OutlineDocViewer({
         <button
           type="button"
           onClick={() => setFullscreen(!inModal)}
-          className="inline-flex size-7 items-center justify-center rounded-lg border border-line bg-white text-navy hover:bg-cream"
+          className="inline-flex size-8 items-center justify-center rounded-lg border border-line bg-white text-navy hover:bg-cream"
           title={inModal ? "Thu nhỏ" : "Mở toàn màn hình"}
         >
           {inModal ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}

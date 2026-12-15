@@ -153,24 +153,26 @@ export function IdeaWorkbench({
               />
             </Field>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={pendingSpark}>
+          <div className="space-y-3">
+            <Button type="submit" disabled={pendingSpark} className="w-full sm:w-auto">
               {pendingSpark ? <Loader2 className="animate-spin" /> : <Lightbulb />}
               Khơi mở ý tưởng
             </Button>
-            {["Mùa thu quanh em", "Nhân vật lịch sử", "Văn hóa đọc lớp 8", "Kỉ niệm lớp học"].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => {
-                  setTopic(preset);
-                  runSpark(undefined, { topic: preset, genre });
-                }}
-                className="rounded-full border border-line bg-cream px-3 py-1 text-xs font-medium text-navy-700 hover:border-orange hover:bg-orange-50"
-              >
-                + {preset}
-              </button>
-            ))}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {["Mùa thu quanh em", "Nhân vật lịch sử", "Văn hóa đọc lớp 8", "Kỉ niệm lớp học"].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setTopic(preset);
+                    runSpark(undefined, { topic: preset, genre });
+                  }}
+                  className="rounded-full border border-line bg-cream px-3 py-1.5 text-xs font-medium text-navy-700 hover:border-orange hover:bg-orange-50"
+                >
+                  + {preset}
+                </button>
+              ))}
+            </div>
           </div>
         </form>
 
@@ -184,14 +186,14 @@ export function IdeaWorkbench({
                 <h3 className="mt-2 text-2xl font-semibold text-navy">{spark.topicTitle}</h3>
                 <p className="mt-1 text-sm italic text-navy-700">{spark.angle}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" disabled={pendingSave} onClick={saveCurrentSpark}>
+              <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+                <Button variant="outline" size="sm" disabled={pendingSave} onClick={saveCurrentSpark} className="w-full sm:w-auto">
                   {pendingSave ? <Loader2 className="animate-spin" /> : <BookmarkPlus />}
                   Lưu vào sổ tay
                 </Button>
                 <Link
                   href={`/studio/new?genre=${genre}&topic=${encodeURIComponent(topic || spark.topicTitle)}&title=${encodeURIComponent(spark.topicTitle)}`}
-                  className={buttonClasses({ variant: "accent", size: "sm" })}
+                  className={buttonClasses({ variant: "accent", size: "sm", className: "w-full sm:w-auto" })}
                 >
                   <PenTool /> Mở Xưởng sáng tác
                 </Link>
@@ -260,13 +262,13 @@ export function IdeaWorkbench({
       {/* Random Writing Prompt Card */}
       <Card className="flex flex-col justify-between overflow-hidden bg-navy p-6 text-white">
         <div>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Badge className="bg-white/15 text-orange">Chủ đề viết ngẫu nhiên</Badge>
             <button
               type="button"
               onClick={spinRandom}
               disabled={pendingSpin}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-xs font-medium text-white transition hover:bg-white/15"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-xs font-medium text-white transition hover:bg-white/15"
             >
               <Dice5 className={`size-4 text-orange ${pendingSpin ? "animate-spin" : ""}`} /> Đổi chủ đề
             </button>
@@ -292,9 +294,9 @@ export function IdeaWorkbench({
           </Button>
           <Link
             href={`/studio/new?genre=${prompt.genre}&topic=${encodeURIComponent(prompt.topic)}&title=${encodeURIComponent(prompt.title)}`}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 text-sm font-medium text-white transition hover:bg-white/20"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-white/20"
           >
-            <PenTool className="size-4" /> Viết ngay trong Xưởng sáng tác
+            <PenTool className="size-4 shrink-0" /> Viết ngay trong Xưởng sáng tác
           </Link>
         </div>
       </Card>

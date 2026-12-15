@@ -30,10 +30,14 @@ model Class {
   schoolYear        String
   joinCode          String   @unique
   homeroomTeacherId String?
-  homeroomTeacher   User?    @relation("ClassTeacher", fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
-  students          User[]         @relation("ClassStudents")
+  homeroomTeacher   User?              @relation("ClassTeacher", fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
+  chatMuted         Boolean            @default(false)
+  students          User[]             @relation("ClassStudents")
   studyOutlines     StudyOutline[]
-  createdAt         DateTime       @default(now())
+  chatMessages      ClassChatMessage[]
+  createdAt         DateTime           @default(now())
+
+  @@index([homeroomTeacherId])
 }
 
 model User {
@@ -78,7 +82,9 @@ model User {
   prepReviewed        PrepSubmission[]    @relation("PrepReviewer")
   prepPermissions     PrepPeerPermission[] @relation("PrepPeerPermUser")
   prepGranted         PrepPeerPermission[] @relation("PrepPeerPermGranter")
-  prepPeerReviews     PrepPeerReview[]    @relation("PrepPeerReviewer")
+  prepPeerReviews     PrepPeerReview[]     @relation("PrepPeerReviewer")
+  chatMessages        ClassChatMessage[]   @relation("ChatSender")
+  chatReactions       ClassChatReaction[]  @relation("ChatReactions")
 
   @@index([roleId])
   @@index([classId])
@@ -184,6 +190,7 @@ model StudentProgress {
   completedAt  DateTime?
 
   @@unique([userId, materialId])
+  @@index([userId, status])
 }
 
 model MaterialBookmark {
@@ -270,6 +277,8 @@ model WritingAttachment {
   mimeType     String
   size         Int
   createdAt    DateTime          @default(now())
+
+  @@index([submissionId])
 }
 
 model Achievement {
@@ -316,6 +325,7 @@ model PublishedWork {
   comments     Comment[]
 
   @@index([status, publishedAt])
+  @@index([authorId, status])
   @@index([genre])
 }
 
@@ -345,6 +355,7 @@ model Comment {
   replies   CommentReply[]
 
   @@index([workId, status])
+  @@index([status])
 }
 
 model CommentReply {
@@ -359,6 +370,7 @@ model CommentReply {
   createdAt DateTime @default(now())
 
   @@index([commentId])
+  @@index([status])
 }
 
 model Report {
@@ -391,6 +403,8 @@ model Notification {
   createdAt DateTime @default(now())
 
   @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([userId, type, isRead])
 }
 
 model ModerationLog {
@@ -416,6 +430,7 @@ model Activity {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 model SystemSetting {
@@ -450,6 +465,7 @@ model StudyOutline {
 
   @@index([classId])
   @@index([assignedTeacherId])
+  @@index([status, createdAt])
 }
 
 model PrepSubmission {
@@ -477,6 +493,7 @@ model PrepSubmission {
   @@unique([outlineId, studentId])
   @@index([studentId])
   @@index([outlineId, visibility])
+  @@index([status])
 }
 
 model PrepPeerPermission {
@@ -509,4 +526,44 @@ model PrepPeerReview {
 
   @@unique([submissionId, reviewerId])
   @@index([submissionId])
+}
+
+// ───────────────────────────── Class Group Chat ─────────────────────────────
+
+model ClassChatMessage {
+  id             String             @id @default(cuid())
+  classId        String
+  class          Class              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User               @relation("ChatSender", fields: [senderId], references: [id], onDelete: Cascade)
+  content        String
+  replyToId      String?
+  replyTo        ClassChatMessage?  @relation("ChatReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        ClassChatMessage[] @relation("ChatReplies")
+  attachmentKey  String?
+  attachmentName String?
+  attachmentKind String?            // IMAGE | DOCUMENT
+  isPinned       Boolean            @default(false)
+  isDeleted      Boolean             @default(false)
+  deletedById    String?
+  createdAt      DateTime            @default(now())
+  reactions      ClassChatReaction[]
+
+  @@index([classId, createdAt])
+  @@index([classId, isPinned, isDeleted])
+  @@index([senderId])
+}
+
+model ClassChatReaction {
+  id        String           @id @default(cuid())
+  messageId String
+  message   ClassChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation("ChatReactions", fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime         @default(now())
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@index([userId])
 }

@@ -90,7 +90,7 @@ function signatureMatches(buf: Buffer, mime: string): boolean {
 
 export type SavedFile = { storageKey: string; fileName: string; mimeType: string; size: number; kind: AttachmentKind };
 
-export async function validateAndSave(file: File, folder: "submissions" | "materials" | "avatars" | "outlines", allowed?: AttachmentKind[]): Promise<SavedFile> {
+export async function validateAndSave(file: File, folder: "submissions" | "materials" | "avatars" | "outlines" | "chat", allowed?: AttachmentKind[]): Promise<SavedFile> {
   const kind = kindFromMime(file.type);
   if (!kind || (allowed && !allowed.includes(kind))) {
     const list = (allowed ?? (Object.keys(FILE_RULES) as AttachmentKind[])).map((k) => FILE_RULES[k].label).join("; ");

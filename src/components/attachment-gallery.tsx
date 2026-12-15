@@ -68,7 +68,7 @@ export function AttachmentGallery({ attachments }: { attachments: AttachmentView
                   <p className="text-xs text-muted">{formatBytes(d.size)}</p>
                 </div>
               </div>
-              <a href={`/api/files/${d.storageKey}?download=1`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+              <a href={`/api/files/${d.storageKey}?download=1`} className={buttonClasses({ variant: "outline", size: "sm", className: "shrink-0 whitespace-nowrap" })}>
                 <Download /> Tải về
               </a>
             </div>

@@ -37,9 +37,28 @@ export default async function ForumPage({
   const works = await prisma.publishedWork.findMany({
     where,
     orderBy,
-    include: {
-      author: { include: { profile: true, class: true } },
-      submission: { include: { _count: { select: { attachments: true } } } },
+    take: 60,
+    select: {
+      id: true,
+      title: true,
+      excerpt: true,
+      genre: true,
+      isFeatured: true,
+      likeCount: true,
+      commentCount: true,
+      viewCount: true,
+      publishedAt: true,
+      author: {
+        select: {
+          username: true,
+          fullName: true,
+          profile: { select: { displayName: true, avatarUrl: true, avatarColor: true } },
+          class: { select: { name: true } },
+        },
+      },
+      submission: {
+        select: { _count: { select: { attachments: true } } },
+      },
     },
   });
 
@@ -86,9 +105,9 @@ export default async function ForumPage({
           <option value="most_read">Nhiều lượt đọc nhất</option>
         </Select>
         <div className="flex gap-2">
-          <Button type="submit">Áp dụng</Button>
+          <Button type="submit" className="flex-1 md:flex-none">Áp dụng</Button>
           {(q || genre !== "ALL" || sort !== "newest") && (
-            <Link href="/forum" className={buttonClasses({ variant: "ghost" })}>Xóa lọc</Link>
+            <Link href="/forum" className={buttonClasses({ variant: "ghost", className: "shrink-0" })}>Xóa lọc</Link>
           )}
         </div>
       </form>

@@ -18,17 +18,40 @@ export default async function TeacherSubmissionsPage({ searchParams }: { searchP
   const { status = "PENDING" } = await searchParams;
   const active = REVIEW_TABS.includes(status as SubmissionStatus) ? status : "PENDING";
 
-  const all = await prisma.writingSubmission.findMany({
-    where: { status: { in: REVIEW_TABS } },
-    orderBy: [{ submittedAt: "desc" }, { updatedAt: "desc" }],
-    include: {
-      author: { include: { profile: true, class: true } },
-      _count: { select: { attachments: true } },
-    },
-  });
+  const [groupedCounts, items] = await Promise.all([
+    prisma.writingSubmission.groupBy({
+      by: ["status"],
+      where: { status: { in: REVIEW_TABS } },
+      _count: true,
+    }),
+    prisma.writingSubmission.findMany({
+      where: { status: active },
+      orderBy: [{ submittedAt: "desc" }, { updatedAt: "desc" }],
+      take: 60,
+      select: {
+        id: true,
+        title: true,
+        genre: true,
+        status: true,
+        wordCount: true,
+        submittedAt: true,
+        updatedAt: true,
+        author: {
+          select: {
+            fullName: true,
+            profile: { select: { displayName: true, avatarUrl: true, avatarColor: true } },
+            class: { select: { name: true } },
+          },
+        },
+        _count: { select: { attachments: true } },
+      },
+    }),
+  ]);
 
-  const counts = Object.fromEntries(REVIEW_TABS.map((s) => [s, all.filter((x) => x.status === s).length]));
-  const items = all.filter((x) => x.status === active);
+  const counts = Object.fromEntries(REVIEW_TABS.map((s) => [s, 0])) as Record<SubmissionStatus, number>;
+  for (const g of groupedCounts) {
+    if (g.status in counts) counts[g.status as SubmissionStatus] = g._count;
+  }
 
   return (
     <div className="space-y-6">
@@ -83,7 +106,7 @@ export default async function TeacherSubmissionsPage({ searchParams }: { searchP
                   </p>
                 </div>
               </div>
-              <Link href={`/teacher/submissions/${sub.id}`} className={buttonClasses({ variant: active === "PENDING" ? "primary" : "outline", size: "sm" })}>
+              <Link href={`/teacher/submissions/${sub.id}`} className={buttonClasses({ variant: active === "PENDING" ? "primary" : "outline", size: "sm", className: "w-full sm:w-auto sm:shrink-0" })}>
                 {active === "PENDING" ? "Đọc & Duyệt bài" : "Xem chi tiết"} <ArrowRight />
               </Link>
             </Card>

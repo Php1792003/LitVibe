@@ -51,14 +51,15 @@ export function NotebookClient({ ideas }: { ideas: IdeaItem[] }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <Input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Lọc nhanh trong sổ tay ý tưởng..."
-          className="max-w-sm"
+          className="w-full sm:max-w-sm"
         />
         <Button
+          className="w-full sm:w-auto"
           onClick={() => {
             setEditing(null);
             setOpen(true);
@@ -178,11 +179,11 @@ export function NotebookClient({ ideas }: { ideas: IdeaItem[] }) {
                   </Select>
                 </Field>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)} className="w-full sm:w-auto">
                   Hủy
                 </Button>
-                <SubmitButton pendingText="Đang lưu...">Lưu ý tưởng</SubmitButton>
+                <SubmitButton pendingText="Đang lưu..." className="w-full sm:w-auto">Lưu ý tưởng</SubmitButton>
               </div>
             </>
           )}

@@ -34,9 +34,28 @@ export default async function TeacherPrepListPage({ searchParams }: { searchPara
     prisma.studyOutline.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      include: {
-        class: { include: { _count: { select: { students: true } } } },
-        assignedTeacher: { include: { profile: true } },
+      select: {
+        id: true,
+        title: true,
+        lessonPeriod: true,
+        description: true,
+        dueDate: true,
+        status: true,
+        assignedTeacherId: true,
+        createdById: true,
+        class: {
+          select: {
+            name: true,
+            homeroomTeacherId: true,
+            _count: { select: { students: true } },
+          },
+        },
+        assignedTeacher: {
+          select: {
+            fullName: true,
+            profile: { select: { displayName: true } },
+          },
+        },
         submissions: { select: { status: true, visibility: true } },
       },
     }),
@@ -134,19 +153,19 @@ export default async function TeacherPrepListPage({ searchParams }: { searchPara
                   )}
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                   {isRecalled ? (
                     <>
                       {canManage && (
-                        <ActionForm action={restoreOutlineAction}>
+                        <ActionForm action={restoreOutlineAction} className="w-full sm:w-auto">
                           <input type="hidden" name="id" value={ol.id} />
-                          <SubmitButton variant="primary" size="sm" pendingText="Đang mở lại...">
+                          <SubmitButton variant="primary" size="sm" pendingText="Đang mở lại..." className="w-full sm:w-auto">
                             <RotateCcw /> Giao lại cho lớp
                           </SubmitButton>
                         </ActionForm>
                       )}
-                      <div className="flex items-center gap-1.5">
-                        <Link href={`/teacher/prep/${ol.id}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+                      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-1.5 [&>form]:w-full sm:[&>form]:w-auto">
+                        <Link href={`/teacher/prep/${ol.id}`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto" })}>
                           Chi tiết
                         </Link>
                         {canManage && (
@@ -162,7 +181,7 @@ export default async function TeacherPrepListPage({ searchParams }: { searchPara
                               targetMeta={`Lớp ${ol.class.name}${ol.lessonPeriod ? ` · ${ol.lessonPeriod}` : ""} · ${submitted + reviewed} bài nộp`}
                               message="Toàn bộ form câu hỏi và các bài soạn của học sinh thuộc đề cương này sẽ bị xóa khỏi hệ thống."
                               note="Dữ liệu đã xóa sẽ không thể khôi phục lại."
-                              className="text-rose hover:bg-rose/10"
+                              className="w-full border border-rose/20 text-rose hover:bg-rose/10 sm:w-auto sm:border-0"
                             >
                               <Trash2 /> Xóa hẳn
                             </ConfirmSubmit>
@@ -172,11 +191,11 @@ export default async function TeacherPrepListPage({ searchParams }: { searchPara
                     </>
                   ) : (
                     <>
-                      <Link href={`/teacher/prep/${ol.id}`} className={buttonClasses({ variant: "primary", size: "sm" })}>
+                      <Link href={`/teacher/prep/${ol.id}`} className={buttonClasses({ variant: "primary", size: "sm", className: "w-full sm:w-auto" })}>
                         Xem bài soạn của học sinh <ArrowRight />
                       </Link>
-                      <div className="flex items-center gap-1">
-                        <Link href={`/prep/${ol.id}`} className={buttonClasses({ variant: "ghost", size: "sm" })}>
+                      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-1 [&>form]:w-full sm:[&>form]:w-auto">
+                        <Link href={`/prep/${ol.id}`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto sm:border-0 sm:bg-transparent sm:hover:bg-navy-50" })}>
                           Xem Form
                         </Link>
                         {canManage && (
@@ -192,7 +211,7 @@ export default async function TeacherPrepListPage({ searchParams }: { searchPara
                               targetMeta={`Lớp ${ol.class.name}${ol.lessonPeriod ? ` · ${ol.lessonPeriod}` : ""}`}
                               message="Bài soạn sẽ lập tức được ẩn khỏi danh sách của học sinh và gửi thông báo thu hồi tới cả lớp."
                               note="Đề cương vẫn được lưu an toàn trong mục Đã thu hồi để bạn mở lại hoặc xóa hẳn bất cứ lúc nào."
-                              className="text-rose hover:bg-rose/10"
+                              className="w-full border border-rose/20 text-rose hover:bg-rose/10 sm:w-auto sm:border-0"
                             >
                               <Undo2 /> Thu hồi
                             </ConfirmSubmit>

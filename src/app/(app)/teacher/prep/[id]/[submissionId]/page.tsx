@@ -92,7 +92,7 @@ export default async function TeacherPrepReviewPage({
               </p>
             </div>
           </div>
-          <Link href={`/prep/submissions/${submission.id}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+          <Link href={`/prep/submissions/${submission.id}`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto" })}>
             Xem dưới góc nhìn học sinh
           </Link>
         </div>
@@ -142,7 +142,7 @@ export default async function TeacherPrepReviewPage({
               />
               <FormFieldError name="teacherFeedback" />
             </Field>
-            <SubmitButton size="lg" pendingText="Đang lưu nhận xét...">
+            <SubmitButton size="lg" pendingText="Đang lưu nhận xét..." className="w-full sm:w-auto">
               <CheckCircle2 /> Lưu nhận xét & Thông báo học sinh
             </SubmitButton>
           </Card>

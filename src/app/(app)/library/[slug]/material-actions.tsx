@@ -24,11 +24,12 @@ export function MaterialActions({
   const [pending, start] = useTransition();
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
       <Button
         variant={completed ? "primary" : "outline"}
         size="sm"
         disabled={pending}
+        className="col-span-2 w-full sm:col-span-1 sm:w-auto"
         onClick={() =>
           start(async () => {
             const next = !completed;
@@ -46,7 +47,7 @@ export function MaterialActions({
         variant="outline"
         size="sm"
         disabled={pending}
-        className={cn(favorite && "border-rose/40 bg-rose/5 text-rose hover:bg-rose/10")}
+        className={cn("w-full sm:w-auto", favorite && "border-rose/40 bg-rose/5 text-rose hover:bg-rose/10")}
         onClick={() =>
           start(async () => {
             const res = await toggleBookmarkAction(materialId, "FAVORITE");
@@ -65,7 +66,7 @@ export function MaterialActions({
         variant="outline"
         size="sm"
         disabled={pending}
-        className={cn(saved && "border-orange bg-orange-50 text-orange-700 hover:bg-orange-100")}
+        className={cn("w-full sm:w-auto", saved && "border-orange bg-orange-50 text-orange-700 hover:bg-orange-100")}
         onClick={() =>
           start(async () => {
             const res = await toggleBookmarkAction(materialId, "SAVED");

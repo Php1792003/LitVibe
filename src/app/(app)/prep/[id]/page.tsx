@@ -53,22 +53,24 @@ export default async function OutlineFillPage({ params }: { params: Promise<{ id
   return (
     <div className="space-y-5 animate-fade-up">
       {/* Top Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/prep" className={buttonClasses({ variant: "ghost", size: "sm" })}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Link href="/prep" className={buttonClasses({ variant: "ghost", size: "sm", className: "self-start" })}>
           <ArrowLeft /> Về danh sách đề cương
         </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          {outline.sourceFileKey && (
-            <a href={`/api/files/${outline.sourceFileKey}?download=1`} className={buttonClasses({ variant: "outline", size: "sm" })}>
-              <Download /> Tải tệp đề cương gốc
-            </a>
-          )}
-          {existing && (
-            <Link href={`/prep/submissions/${existing.id}`} className={buttonClasses({ variant: "subtle", size: "sm" })}>
-              <ExternalLink /> Xem trang bài đã nộp
-            </Link>
-          )}
-        </div>
+        {(outline.sourceFileKey || existing) && (
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+            {outline.sourceFileKey && (
+              <a href={`/api/files/${outline.sourceFileKey}?download=1`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto" })}>
+                <Download /> Tải tệp đề cương gốc
+              </a>
+            )}
+            {existing && (
+              <Link href={`/prep/submissions/${existing.id}`} className={buttonClasses({ variant: "subtle", size: "sm", className: "w-full sm:w-auto" })}>
+                <ExternalLink /> Xem trang bài đã nộp
+              </Link>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Compact Editorial Header */}

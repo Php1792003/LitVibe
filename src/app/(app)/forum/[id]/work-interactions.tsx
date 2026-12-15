@@ -92,25 +92,28 @@ export function WorkActionBar({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-paper px-6 py-4 sm:px-10">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2 border-t border-line bg-paper px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-10 sm:py-4">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <Button
             variant="outline"
             size="sm"
             disabled={pending}
             onClick={handleLike}
-            className={cn(liked && "border-rose/40 bg-rose/8 text-rose hover:bg-rose/15")}
+            className={cn("w-full sm:w-auto", liked && "border-rose/40 bg-rose/8 text-rose hover:bg-rose/15")}
           >
-            <Heart className={cn(liked && "fill-current")} /> {liked ? "Đã yêu thích" : "Yêu thích"} ({likes})
+            <Heart className={cn(liked && "fill-current")} /> {liked ? "Đã thích" : "Yêu thích"} ({likes})
           </Button>
-          <a href="#phan-hoi" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-[13px] font-medium text-navy hover:bg-cream">
-            <MessageCircle className="size-4" /> Phản hồi ({commentCount})
+          <a href="#phan-hoi" className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-[13px] font-medium text-navy hover:bg-cream sm:w-auto">
+            <MessageCircle className="size-4 shrink-0" /> Phản hồi ({commentCount})
           </a>
-          <Button variant="outline" size="sm" onClick={handleShare}>
+          <Button variant="outline" size="sm" onClick={handleShare} className="w-full sm:w-auto">
             <Share2 /> Chia sẻ ({shares})
           </Button>
+          <Button variant="ghost" size="sm" className="w-full text-muted hover:text-rose sm:hidden" onClick={() => setReportOpen(true)}>
+            <Flag /> Báo cáo
+          </Button>
         </div>
-        <Button variant="ghost" size="sm" className="text-muted hover:text-rose" onClick={() => setReportOpen(true)}>
+        <Button variant="ghost" size="sm" className="hidden text-muted hover:text-rose sm:inline-flex" onClick={() => setReportOpen(true)}>
           <Flag /> Báo cáo
         </Button>
       </div>
@@ -156,9 +159,9 @@ function ReportDialog({ open, onClose, targetType, targetId }: { open: boolean; 
             <Field label="Chi tiết thêm (bắt buộc nếu chọn Khác)" htmlFor="rep-details" error={s.errors?.details}>
               <Textarea id="rep-details" name="details" rows={3} maxLength={500} placeholder="Mô tả ngắn gọn vấn đề bạn nhận thấy..." />
             </Field>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>
-              <SubmitButton variant="danger" pendingText="Đang gửi...">Gửi báo cáo</SubmitButton>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={onClose} className="w-full sm:w-auto">Hủy</Button>
+              <SubmitButton variant="danger" pendingText="Đang gửi..." className="w-full sm:w-auto">Gửi báo cáo</SubmitButton>
             </div>
           </>
         )}
@@ -263,11 +266,11 @@ export function PositiveFeedbackSection({
                 placeholder={COMMENT_TYPE_INFO[selectedType].starter || "Viết cảm nhận hoặc câu hỏi cho tác giả..."}
               />
               <FieldError message={s.errors?.content} />
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-xs text-muted">
                   Loại phản hồi: <b className="text-navy">{COMMENT_TYPE_INFO[selectedType].label}</b>
                 </span>
-                <SubmitButton pendingText="Đang gửi...">
+                <SubmitButton pendingText="Đang gửi..." className="w-full sm:w-auto">
                   <Send /> Gửi phản hồi
                 </SubmitButton>
               </div>

@@ -57,12 +57,13 @@ export function OutlineQuestionsModal({
         type="button"
         variant="outline"
         size="sm"
+        className="w-full sm:w-auto"
         onClick={() => {
           setQuestions(initialQuestions);
           setOpen(true);
         }}
       >
-        <ListPlus /> Thêm / Sửa câu hỏi ({initialQuestions.length})
+        <ListPlus /> Câu hỏi ({initialQuestions.length})
       </Button>
 
       <Dialog
@@ -199,24 +200,26 @@ export function OutlineQuestionsModal({
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-navy-200 bg-paper/70 p-3">
-                <span className="text-xs font-semibold text-navy">Tạo thêm câu hỏi:</span>
-                <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("LONG_TEXT")}>
-                  <Plus /> Tự luận
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("SHORT_TEXT")}>
-                  <Plus /> Trả lời ngắn
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("MULTIPLE_CHOICE")}>
-                  <Plus /> Trắc nghiệm
-                </Button>
+              <div className="space-y-2 rounded-xl border border-dashed border-navy-200 bg-paper/70 p-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0">
+                <span className="block text-xs font-semibold text-navy">Tạo thêm câu hỏi:</span>
+                <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("LONG_TEXT")} className="w-full px-2 text-xs sm:w-auto sm:px-3 sm:text-[13px]">
+                    <Plus /> Tự luận
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("SHORT_TEXT")} className="w-full px-2 text-xs sm:w-auto sm:px-3 sm:text-[13px]">
+                    <Plus /> Trả lời ngắn
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("MULTIPLE_CHOICE")} className="w-full px-2 text-xs sm:w-auto sm:px-3 sm:text-[13px]">
+                    <Plus /> Trắc nghiệm
+                  </Button>
+                </div>
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-line pt-3">
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              <div className="flex flex-col-reverse gap-2 border-t border-line pt-3 sm:flex-row sm:justify-end">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)} className="w-full sm:w-auto">
                   Hủy bỏ
                 </Button>
-                <SubmitButton pendingText="Đang lưu câu hỏi...">
+                <SubmitButton pendingText="Đang lưu câu hỏi..." className="w-full sm:w-auto">
                   <Save /> Lưu danh sách câu hỏi
                 </SubmitButton>
               </div>

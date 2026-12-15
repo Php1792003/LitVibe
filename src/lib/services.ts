@@ -4,16 +4,31 @@ import { DEFAULT_SETTINGS, type SettingKey } from "./constants";
 
 export { DEFAULT_SETTINGS, type SettingKey };
 
+const SETTINGS_TTL_MS = 60_000;
+const globalForSettings = globalThis as unknown as {
+  settingsCache?: { data: Record<SettingKey, string>; expiresAt: number };
+};
+
+export function invalidateSettingsCache() {
+  globalForSettings.settingsCache = undefined;
+}
+
 export async function getSettings(): Promise<Record<SettingKey, string>> {
-  const rows = await prisma.systemSetting.findMany();
+  const now = Date.now();
+  const cached = globalForSettings.settingsCache;
+  if (cached && cached.expiresAt > now) {
+    return cached.data;
+  }
+  const rows = await prisma.systemSetting.findMany({ select: { key: true, value: true } });
   const map = { ...DEFAULT_SETTINGS } as Record<SettingKey, string>;
   for (const r of rows) if (r.key in map) map[r.key as SettingKey] = r.value;
+  globalForSettings.settingsCache = { data: map, expiresAt: now + SETTINGS_TTL_MS };
   return map;
 }
 
 export async function getSetting(key: SettingKey) {
-  const row = await prisma.systemSetting.findUnique({ where: { key } });
-  return row?.value ?? DEFAULT_SETTINGS[key];
+  const all = await getSettings();
+  return all[key] ?? DEFAULT_SETTINGS[key];
 }
 
 // ───────── Notifications, activity & moderation logs ─────────

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { ArrowLeft, Calendar, Eye, Flame, Trophy } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUser, isStaff } from "@/lib/auth";
@@ -16,32 +17,75 @@ export default async function ForumWorkDetailPage({ params }: { params: Promise<
   const user = await requireUser();
   const { id } = await params;
 
-  const work = await prisma.publishedWork.findUnique({
-    where: { id },
-    include: {
-      author: { include: { profile: true, class: true } },
-      submission: { include: { attachments: true, challenge: true } },
-      comments: {
-        where: { status: "VISIBLE" },
-        orderBy: { createdAt: "asc" },
-        include: {
-          author: { include: { profile: true, role: true } },
-          replies: {
-            where: { status: "VISIBLE" },
-            orderBy: { createdAt: "asc" },
-            include: { author: { include: { profile: true, role: true } } },
+  const [work, liked] = await Promise.all([
+    prisma.publishedWork.findUnique({
+      where: { id },
+      include: {
+        author: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            profile: { select: { displayName: true, avatarUrl: true, avatarColor: true, bio: true } },
+            class: { select: { name: true } },
+          },
+        },
+        submission: {
+          select: {
+            content: true,
+            topic: true,
+            description: true,
+            wordCount: true,
+            teacherFeedback: true,
+            attachments: true,
+            challenge: { select: { id: true, title: true } },
+          },
+        },
+        comments: {
+          where: { status: "VISIBLE" },
+          orderBy: { createdAt: "asc" },
+          include: {
+            author: {
+              select: {
+                id: true,
+                username: true,
+                fullName: true,
+                role: { select: { key: true } },
+                profile: { select: { displayName: true, avatarUrl: true, avatarColor: true } },
+              },
+            },
+            replies: {
+              where: { status: "VISIBLE" },
+              orderBy: { createdAt: "asc" },
+              include: {
+                author: {
+                  select: {
+                    id: true,
+                    username: true,
+                    fullName: true,
+                    role: { select: { key: true } },
+                    profile: { select: { displayName: true, avatarUrl: true, avatarColor: true } },
+                  },
+                },
+              },
+            },
           },
         },
       },
-    },
-  });
+    }),
+    prisma.like.findUnique({
+      where: { userId_workId: { userId: user.id, workId: id } },
+      select: { id: true },
+    }),
+  ]);
 
   if (!work || (work.status !== "VISIBLE" && !isStaff(user.role))) notFound();
 
-  const [, liked] = await Promise.all([
-    prisma.publishedWork.update({ where: { id: work.id }, data: { viewCount: { increment: 1 } } }),
-    prisma.like.findUnique({ where: { userId_workId: { userId: user.id, workId: work.id } } }),
-  ]);
+  after(async () => {
+    await prisma.publishedWork
+      .update({ where: { id: work.id }, data: { viewCount: { increment: 1 } } })
+      .catch(() => {});
+  });
 
   const authorName = work.author.profile?.displayName ?? work.author.fullName;
   const html = renderMarkdown(work.submission.content);
@@ -131,7 +175,7 @@ export default async function ForumWorkDetailPage({ params }: { params: Promise<
             <p className="line-clamp-2 text-xs text-muted">{work.author.profile?.bio || "Thành viên sáng tác trên LitVibe."}</p>
           </div>
         </div>
-        <Link href={`/authors/${work.author.username}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+        <Link href={`/authors/${work.author.username}`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto sm:shrink-0" })}>
           Xem Hồ sơ tác giả →
         </Link>
       </Card>

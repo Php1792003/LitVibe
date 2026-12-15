@@ -224,12 +224,12 @@ export function OutlineBuilder({
       )}
 
       {/* Step 1: Upload Outline or Paste Text */}
-      <Card className="p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card className="space-y-5 p-4 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="eyebrow">Bước 1 · Tải file đề cương</p>
-            <h2 className="mt-1 text-xl font-semibold text-navy">Upload file Word / PDF đề cương hoặc dán nội dung</h2>
-            <p className="mt-0.5 text-sm text-muted">
+            <h2 className="mt-1 text-lg font-semibold text-navy sm:text-xl">Upload file Word / PDF đề cương hoặc dán nội dung</h2>
+            <p className="mt-0.5 text-xs text-muted sm:text-sm">
               Hỗ trợ file Word (.DOCX), PDF (.PDF), văn bản (.TXT / .MD). Nguyên file đề cương sẽ hiển thị trực tiếp bên trái màn hình làm bài của học sinh.
             </p>
           </div>
@@ -237,6 +237,7 @@ export function OutlineBuilder({
             type="button"
             variant="outline"
             size="sm"
+            className="w-full sm:w-auto"
             onClick={() => {
               setFile(null);
               setSourceFileKey("");
@@ -285,12 +286,12 @@ export function OutlineBuilder({
           />
         </Field>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" size="lg" disabled={parsing || uploadingManual} onClick={handleAnalyze}>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+          <Button type="button" size="lg" disabled={parsing || uploadingManual} onClick={handleAnalyze} className="w-full sm:w-auto">
             {parsing ? <Loader2 className="animate-spin" /> : <Sparkles />}
             {parsing ? "AI đang đọc đề cương & sinh form..." : "AI phân tích & tạo Form câu hỏi"}
           </Button>
-          <Button type="button" variant="outline" size="lg" disabled={parsing || uploadingManual} onClick={handleStartManual}>
+          <Button type="button" variant="outline" size="lg" disabled={parsing || uploadingManual} onClick={handleStartManual} className="w-full sm:w-auto">
             {uploadingManual ? <Loader2 className="animate-spin" /> : <PlusCircle />}
             {uploadingManual ? "Đang tải tệp..." : "Tạo câu hỏi thủ công"}
           </Button>
@@ -299,6 +300,7 @@ export function OutlineBuilder({
               type="button"
               variant="ghost"
               size="sm"
+              className="w-full sm:w-auto"
               onClick={() => {
                 setFile(null);
                 setSourceFileKey("");
@@ -534,13 +536,13 @@ export function OutlineBuilder({
                   </div>
                 )}
 
-                <Card className="p-6 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
+                <Card className="space-y-4 p-4 sm:p-6">
+                  <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h3 className="text-lg font-semibold text-navy">Danh sách câu hỏi trong Form ({questions.length})</h3>
                       <p className="text-xs text-muted">Xem đối chiếu đề cương bên trái và thêm/chỉnh sửa câu hỏi bên phải.</p>
                     </div>
-                    <Button type="button" variant="accent" size="sm" onClick={() => addQuestion("LONG_TEXT")}>
+                    <Button type="button" variant="accent" size="sm" onClick={() => addQuestion("LONG_TEXT")} className="w-full sm:w-auto">
                       <Plus /> Tạo câu hỏi mới
                     </Button>
                   </div>
@@ -652,17 +654,19 @@ export function OutlineBuilder({
                   </div>
 
                   {/* Quick-Add Question Bar at bottom of list */}
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-navy-200 bg-paper/70 p-3.5">
-                    <span className="mr-1 text-xs font-semibold text-navy">Thêm câu hỏi mới:</span>
-                    <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("LONG_TEXT")}>
-                      <Plus /> Câu tự luận
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("SHORT_TEXT")}>
-                      <Plus /> Trả lời ngắn
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("MULTIPLE_CHOICE")}>
-                      <Plus /> Trắc nghiệm
-                    </Button>
+                  <div className="space-y-2.5 rounded-xl border border-dashed border-navy-200 bg-paper/70 p-3.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0">
+                    <span className="block text-xs font-semibold text-navy sm:mr-1">Thêm câu hỏi mới:</span>
+                    <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("LONG_TEXT")} className="w-full px-2 text-xs sm:w-auto sm:px-3 sm:text-[13px]">
+                        <Plus /> Tự luận
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("SHORT_TEXT")} className="w-full px-2 text-xs sm:w-auto sm:px-3 sm:text-[13px]">
+                        <Plus /> Trả lời ngắn
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={() => addQuestion("MULTIPLE_CHOICE")} className="w-full px-2 text-xs sm:w-auto sm:px-3 sm:text-[13px]">
+                        <Plus /> Trắc nghiệm
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="flex justify-end border-t border-line pt-4">
@@ -670,6 +674,7 @@ export function OutlineBuilder({
                       size="lg"
                       disabled={!isStudent && selectedClassIds.length === 0}
                       pendingText="Đang lưu & giao bài..."
+                      className="w-full sm:w-auto"
                     >
                       <Save />{" "}
                       {isStudent

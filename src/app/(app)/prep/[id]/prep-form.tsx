@@ -141,16 +141,16 @@ export function PrepAnswerForm({
             </Card>
           ))}
 
-          <Card className="flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center">
-            <div className="text-xs text-muted">
+          <Card className="flex flex-col items-start justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+            <div className="text-xs leading-relaxed text-muted">
               Khi nhấn <b className="text-navy">Nộp bài soạn</b>, hệ thống sẽ gửi thông báo trực tiếp tới{" "}
               <b className="text-navy">{assignedTeacherName}</b>. Bài soạn vẫn giữ chế độ riêng tư của riêng bạn.
             </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <SubmitButton name="intent" value="draft" variant="outline" pendingText="Đang lưu nháp...">
+            <div className="flex w-full shrink-0 flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+              <SubmitButton name="intent" value="draft" variant="outline" pendingText="Đang lưu nháp..." className="w-full sm:w-auto">
                 <Save /> Lưu nháp
               </SubmitButton>
-              <SubmitButton name="intent" value="submit" variant="primary" pendingText="Đang nộp bài...">
+              <SubmitButton name="intent" value="submit" variant="primary" pendingText="Đang nộp bài..." className="w-full sm:w-auto">
                 <Send /> Nộp bài & Báo giáo viên
               </SubmitButton>
             </div>

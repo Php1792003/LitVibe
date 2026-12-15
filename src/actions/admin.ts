@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { assertUser } from "@/lib/auth";
-import { logModeration } from "@/lib/services";
+import { invalidateSettingsCache, logModeration } from "@/lib/services";
 import { deleteStoredFile } from "@/lib/storage";
 import { fail, handleActionError, success, type ActionState } from "@/lib/action-utils";
 import { ROLES, type SettingKey } from "@/lib/constants";
@@ -290,13 +290,16 @@ export async function updateSettingsAction(_prev: ActionState, formData: FormDat
       aiEnabled: formData.get("aiEnabled") === "on" ? "true" : "false",
     };
 
-    for (const [key, val] of Object.entries(values)) {
-      await prisma.systemSetting.upsert({
-        where: { key },
-        update: { value: val },
-        create: { key, value: val },
-      });
-    }
+    await prisma.$transaction(
+      Object.entries(values).map(([key, val]) =>
+        prisma.systemSetting.upsert({
+          where: { key },
+          update: { value: val },
+          create: { key, value: val },
+        }),
+      ),
+    );
+    invalidateSettingsCache();
     await logModeration(admin.id, "UPDATE_SETTINGS", "SYSTEM", "settings", "Cập nhật cấu hình hệ thống");
     revalidatePath("/admin/settings");
     revalidatePath("/", "layout");

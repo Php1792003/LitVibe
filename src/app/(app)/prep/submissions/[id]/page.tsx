@@ -63,22 +63,24 @@ export default async function PrepSubmissionViewPage({ params }: { params: Promi
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 animate-fade-up">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/prep" className={buttonClasses({ variant: "ghost", size: "sm" })}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Link href="/prep" className={buttonClasses({ variant: "ghost", size: "sm", className: "self-start" })}>
           <ArrowLeft /> Quay lại Soạn bài
         </Link>
-        <div className="flex flex-wrap gap-2">
-          {access.reason === "OWNER" && (
-            <Link href={`/prep/${submission.outlineId}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
-              <PenLine /> Chỉnh sửa bài soạn
-            </Link>
-          )}
-          {access.canManageAsTeacher && (
-            <Link href={`/teacher/prep/${submission.outlineId}/${submission.id}`} className={buttonClasses({ variant: "primary", size: "sm" })}>
-              Chấm & Phân quyền (Giáo viên)
-            </Link>
-          )}
-        </div>
+        {(access.reason === "OWNER" || access.canManageAsTeacher) && (
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+            {access.reason === "OWNER" && (
+              <Link href={`/prep/${submission.outlineId}`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto" })}>
+                <PenLine /> Chỉnh sửa bài soạn
+              </Link>
+            )}
+            {access.canManageAsTeacher && (
+              <Link href={`/teacher/prep/${submission.outlineId}/${submission.id}`} className={buttonClasses({ variant: "primary", size: "sm", className: "w-full sm:w-auto" })}>
+                Chấm & Phân quyền (Giáo viên)
+              </Link>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Access Context Banner */}

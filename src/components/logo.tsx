@@ -123,24 +123,32 @@ export function Logo({
   href = "/dashboard",
   size = "md",
   showTagline = false,
+  compactMobile = false,
 }: {
   className?: string;
   light?: boolean;
   href?: string;
   size?: "sm" | "md" | "lg";
   showTagline?: boolean;
+  compactMobile?: boolean;
 }) {
   return (
-    <Link href={href} className={cn("group inline-flex items-center gap-3 select-none", className)}>
+    <Link href={href} className={cn("group inline-flex shrink-0 items-center select-none", compactMobile ? "gap-2 sm:gap-3" : "gap-3", className)}>
       <LogoMark
         light={light}
         className={cn(
-          markSizes[size],
+          compactMobile ? "size-8 sm:size-10" : markSizes[size],
           "rounded-2xl shadow-sm transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-[1.03]",
         )}
       />
       <span className="flex flex-col leading-none">
-        <span className={cn("font-display font-semibold tracking-[-0.025em]", wordSizes[size], light ? "text-white" : "text-navy")}>
+        <span
+          className={cn(
+            "font-display font-semibold tracking-[-0.025em]",
+            compactMobile ? "text-[19px] sm:text-[23px]" : wordSizes[size],
+            light ? "text-white" : "text-navy",
+          )}
+        >
           Lit
           <span
             className={cn(
@@ -155,6 +163,7 @@ export function Logo({
           <span
             className={cn(
               "mt-1 text-[9.5px] font-semibold uppercase tracking-[0.22em]",
+              compactMobile && "hidden sm:block",
               light ? "text-white/55" : "text-muted",
             )}
           >

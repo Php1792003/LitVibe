@@ -31,26 +31,26 @@ export function PrepSplitWorkspace({
   return (
     <div className="space-y-4">
       {/* Mobile / Tablet switcher (< lg) */}
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-white p-1.5 shadow-sm lg:hidden">
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-white p-1.5 shadow-sm lg:hidden">
         <button
           type="button"
           onClick={() => setMobileTab("DOC")}
           className={cn(
-            "inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition",
+            "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold leading-tight transition",
             mobileTab === "DOC" ? "bg-navy text-white shadow-sm" : "text-navy-700 hover:bg-cream",
           )}
         >
-          <FileText className="size-4" /> Đề cương gốc
+          <FileText className="size-4 shrink-0" /> Đề cương gốc
         </button>
         <button
           type="button"
           onClick={() => setMobileTab("FORM")}
           className={cn(
-            "inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition",
+            "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold leading-tight transition",
             mobileTab === "FORM" ? "bg-navy text-white shadow-sm" : "text-navy-700 hover:bg-cream",
           )}
         >
-          <PenLine className="size-4" /> Form trả lời ({questions.length} câu)
+          <PenLine className="size-4 shrink-0" /> Trả lời ({questions.length} câu)
         </button>
       </div>
 

@@ -9,9 +9,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["mammoth", "unpdf"],
+  compress: true,
+  serverExternalPackages: ["mammoth", "unpdf", "bcryptjs"],
   experimental: {
     serverActions: { bodySizeLimit: "10mb" },
+    optimizePackageImports: ["lucide-react", "sonner", "zod"],
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

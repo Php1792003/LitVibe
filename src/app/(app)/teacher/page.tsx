@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BookOpen, ClipboardCheck, FileSpreadsheet, Flag, GraduationCap, PenTool, Trophy, Users } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, FileSpreadsheet, Flag, GraduationCap, MessageCircleMore, PenTool, Trophy, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { Avatar, Card, CardHeader, PageHeader, StatCard } from "@/components/ui/card";
@@ -25,14 +25,28 @@ export default async function TeacherDashboardPage() {
       where: { status: "PENDING" },
       orderBy: { submittedAt: "asc" },
       take: 6,
-      include: { author: { include: { profile: true, class: true } } },
+      select: {
+        id: true,
+        title: true,
+        genre: true,
+        submittedAt: true,
+        author: {
+          select: {
+            fullName: true,
+            profile: { select: { displayName: true, avatarUrl: true, avatarColor: true } },
+            class: { select: { name: true } },
+          },
+        },
+      },
     }),
     prisma.class.findMany({
       where: user.role === "TEACHER" ? { homeroomTeacherId: user.id } : {},
       orderBy: { name: "asc" },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        joinCode: true,
         _count: { select: { students: true } },
-        students: { select: { id: true } },
       },
     }),
   ]);
@@ -44,18 +58,18 @@ export default async function TeacherDashboardPage() {
         title="Bảng điều khiển giảng dạy"
         description="Theo dõi tiến độ học liệu, phê duyệt sáng tác của học sinh và giữ gìn không gian phản hồi tích cực."
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Link href="/teacher/materials/new" className={buttonClasses({ variant: "outline" })}>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+            <Link href="/teacher/materials/new" className={buttonClasses({ variant: "outline", className: "w-full sm:w-auto" })}>
               <BookOpen /> Thêm học liệu
             </Link>
-            <Link href="/teacher/submissions" className={buttonClasses({ variant: "primary" })}>
+            <Link href="/teacher/submissions" className={buttonClasses({ variant: "primary", className: "w-full sm:w-auto" })}>
               <ClipboardCheck /> Hàng đợi duyệt bài ({pendingSubs})
             </Link>
           </div>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Bài chờ duyệt" value={pendingSubs} icon={ClipboardCheck} tone="orange" hint="Cần giáo viên phản hồi" />
         <StatCard label="Kiểm duyệt & báo cáo" value={openReports + pendingComments} icon={Flag} tone="plum" hint={`${pendingComments} bình luận · ${openReports} báo cáo`} />
         <StatCard label="Tác phẩm đã công bố" value={approvedCount} icon={PenTool} tone="teal" hint="Đang hiển thị trên Diễn đàn" />
@@ -79,7 +93,7 @@ export default async function TeacherDashboardPage() {
           ) : (
             <div className="divide-y divide-line">
               {latestPending.map((sub) => (
-                <div key={sub.id} className="flex items-center justify-between gap-4 px-5 py-4">
+                <div key={sub.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5">
                   <div className="flex min-w-0 items-center gap-3">
                     <Avatar
                       name={sub.author.profile?.displayName ?? sub.author.fullName}
@@ -96,7 +110,7 @@ export default async function TeacherDashboardPage() {
                       </p>
                     </div>
                   </div>
-                  <Link href={`/teacher/submissions/${sub.id}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+                  <Link href={`/teacher/submissions/${sub.id}`} className={buttonClasses({ variant: "outline", size: "sm", className: "w-full sm:w-auto sm:shrink-0" })}>
                     Duyệt bài <ArrowRight />
                   </Link>
                 </div>
@@ -113,6 +127,7 @@ export default async function TeacherDashboardPage() {
               {[
                 { href: "/teacher/submissions", label: "Duyệt & nhận xét sáng tác", icon: ClipboardCheck },
                 { href: "/teacher/prep", label: "Đề cương AI & Nhận xét bài soạn", icon: FileSpreadsheet },
+                { href: "/chat", label: "Phòng chat các lớp phụ trách", icon: MessageCircleMore },
                 { href: "/teacher/moderation", label: "Kiểm duyệt bình luận & báo cáo", icon: Flag },
                 { href: "/teacher/materials", label: "Quản lý học liệu & bài tập", icon: BookOpen },
                 { href: "/teacher/challenges", label: "Thử thách sáng tác theo tuần", icon: Trophy },
@@ -130,13 +145,20 @@ export default async function TeacherDashboardPage() {
             <h3 className="text-lg font-semibold text-navy">Lớp học đang hoạt động</h3>
             <div className="mt-3 space-y-2">
               {classes.map((c) => (
-                <div key={c.id} className="flex items-center justify-between rounded-lg border border-line bg-paper px-3.5 py-2.5 text-sm">
+                <Link
+                  key={c.id}
+                  href={`/chat?classId=${c.id}`}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-line bg-paper px-3.5 py-2.5 text-sm transition hover:border-orange hover:bg-orange-50/40"
+                >
                   <div>
                     <p className="font-semibold text-navy">Lớp {c.name}</p>
                     <p className="text-xs text-muted">Mã tham gia: <code className="font-semibold text-orange-700">{c.joinCode}</code></p>
                   </div>
-                  <Badge tone="blue">{c._count.students} học sinh</Badge>
-                </div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone="blue">{c._count.students} học sinh</Badge>
+                    <MessageCircleMore className="size-4 text-orange-600" />
+                  </div>
+                </Link>
               ))}
             </div>
           </Card>

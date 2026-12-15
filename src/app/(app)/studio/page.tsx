@@ -7,7 +7,7 @@ import { Card, EmptyState, LinkTabs, PageHeader } from "@/components/ui/card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { EDITABLE_STATUSES, genreLabel, SUBMISSION_STATUSES, SUBMISSION_STATUS_LABELS, type SubmissionStatus } from "@/lib/constants";
-import { timeAgo } from "@/lib/utils";
+import { cn, timeAgo } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Xưởng sáng tác" };
 
@@ -19,7 +19,15 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
   const allMine = await prisma.writingSubmission.findMany({
     where: { authorId: user.id },
     orderBy: { updatedAt: "desc" },
-    include: {
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      genre: true,
+      status: true,
+      wordCount: true,
+      teacherFeedback: true,
+      updatedAt: true,
       challenge: { select: { title: true } },
       publishedWork: { select: { id: true, likeCount: true, commentCount: true, viewCount: true } },
       _count: { select: { attachments: true } },
@@ -36,11 +44,11 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
         title="Bàn viết của bạn"
         description="Sáng tác đa thể loại (nghị luận, tự sự, biểu cảm, thơ, truyện ngắn, tản văn, video, podcast, tranh minh họa), lưu bản nháp và theo dõi quá trình duyệt bài."
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Link href={`/authors/${user.username}`} className={buttonClasses({ variant: "outline" })}>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+            <Link href={`/authors/${user.username}`} className={buttonClasses({ variant: "outline", className: "w-full sm:w-auto" })}>
               Hồ sơ tác giả
             </Link>
-            <Link href="/studio/new" className={buttonClasses({ variant: "primary" })}>
+            <Link href="/studio/new" className={buttonClasses({ variant: "primary", className: "w-full sm:w-auto" })}>
               <Plus /> Sáng tác mới
             </Link>
           </div>
@@ -109,18 +117,18 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:flex-wrap sm:items-center">
                     {canEdit && (
-                      <Link href={`/studio/${sub.id}/edit`} className={buttonClasses({ variant: "primary", size: "sm" })}>
+                      <Link href={`/studio/${sub.id}/edit`} className={buttonClasses({ variant: "primary", size: "sm", className: "col-span-2 w-full sm:col-span-1 sm:w-auto" })}>
                         <PenTool /> {sub.status === "REVISION" ? "Chỉnh sửa theo góp ý" : "Chỉnh sửa"}
                       </Link>
                     )}
                     {sub.publishedWork && (
-                      <Link href={`/forum/${sub.publishedWork.id}`} className={buttonClasses({ variant: "accent", size: "sm" })}>
-                        <ExternalLink /> Xem trên Diễn đàn
+                      <Link href={`/forum/${sub.publishedWork.id}`} className={buttonClasses({ variant: "accent", size: "sm", className: "w-full sm:w-auto" })}>
+                        <ExternalLink /> Diễn đàn
                       </Link>
                     )}
-                    <Link href={`/studio/${sub.id}`} className={buttonClasses({ variant: "outline", size: "sm" })}>
+                    <Link href={`/studio/${sub.id}`} className={buttonClasses({ variant: "outline", size: "sm", className: cn("w-full sm:w-auto", !sub.publishedWork && "col-span-2 sm:col-span-1") })}>
                       Chi tiết <ArrowRight />
                     </Link>
                   </div>

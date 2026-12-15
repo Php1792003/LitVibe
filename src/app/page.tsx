@@ -59,25 +59,28 @@ export default async function LandingPage() {
     <div className="min-h-screen bg-cream">
       {/* Editorial Top Bar */}
       <header className="sticky top-0 z-30 border-b border-line/80 bg-cream/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Logo href="/" showTagline />
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3.5 sm:px-6">
+          <Logo href="/" showTagline compactMobile />
           <nav className="hidden items-center gap-6 text-sm font-medium text-navy-700 md:flex">
             <a href="#phan-he" className="hover:text-navy">4 Phân hệ</a>
             <a href="#tac-pham" className="hover:text-navy">Tác phẩm nổi bật</a>
             <Link href="/guidelines" className="hover:text-navy">Quy tắc cộng đồng</Link>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {user ? (
-              <Link href="/dashboard" className={buttonClasses({ variant: "primary", size: "sm" })}>
-                Vào không gian học <ArrowRight />
+              <Link href="/dashboard" className={buttonClasses({ variant: "primary", size: "sm", className: "whitespace-nowrap px-3 text-xs sm:px-3.5 sm:text-[13px]" })}>
+                <span className="sm:hidden">Vào học</span>
+                <span className="hidden sm:inline">Vào không gian học</span>
+                <ArrowRight />
               </Link>
             ) : (
               <>
-                <Link href="/login" className={buttonClasses({ variant: "ghost", size: "sm" })}>
+                <Link href="/login" className={buttonClasses({ variant: "ghost", size: "sm", className: "whitespace-nowrap px-2.5 text-xs sm:px-3 sm:text-[13px]" })}>
                   Đăng nhập
                 </Link>
-                <Link href="/register" className={buttonClasses({ variant: "primary", size: "sm" })}>
-                  Tham gia lớp
+                <Link href="/register" className={buttonClasses({ variant: "primary", size: "sm", className: "whitespace-nowrap px-3 text-xs sm:px-3.5 sm:text-[13px]" })}>
+                  <span className="sm:hidden">Đăng ký</span>
+                  <span className="hidden sm:inline">Tham gia lớp</span>
                 </Link>
               </>
             )}
@@ -88,45 +91,45 @@ export default async function LandingPage() {
       {/* Hero Editorial Masthead */}
       <section className="relative overflow-hidden border-b border-line bg-paper">
         <div className="paper-texture absolute inset-0" />
-        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+        <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:gap-10 sm:px-6 sm:py-16 md:py-24 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
           <div className="animate-fade-up">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-orange-100 bg-orange-50 px-3.5 py-1 text-xs font-semibold text-orange-700">
-              <Sparkles className="size-3.5" /> Nền tảng văn học số · Chương trình Ngữ văn lớp 8
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-100 bg-orange-50 px-3 py-1 text-[11.5px] font-semibold text-orange-700 sm:mb-5 sm:px-3.5 sm:text-xs">
+              <Sparkles className="size-3.5 shrink-0" /> Nền tảng văn học số · Chương trình Ngữ văn lớp 8
             </div>
-            <h1 className="text-4xl font-semibold leading-[1.08] text-navy sm:text-5xl lg:text-[58px]">
+            <h1 className="text-[34px] font-semibold leading-[1.1] text-navy sm:text-5xl lg:text-[58px]">
               Chạm vào <span className="marker italic">văn học</span>,<br />
               đánh thức sáng tạo.
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
+            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:mt-5 sm:text-lg">
               LitVibe là không gian tạp chí văn học học đường giúp học sinh lớp 8 học Ngữ văn trực quan, nuôi dưỡng cảm hứng sáng tác, lưu giữ hồ sơ tác giả số và sẻ chia phản hồi tích cực cùng thầy cô, bạn bè.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href={user ? "/dashboard" : "/login"} className={buttonClasses({ variant: "primary", size: "lg" })}>
+            <div className="mt-7 flex flex-col items-stretch gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              <Link href={user ? "/dashboard" : "/login"} className={buttonClasses({ variant: "primary", size: "lg", className: "w-full sm:w-auto" })}>
                 {user ? "Tiếp tục học tập" : "Bắt đầu hành trình"} <ArrowRight />
               </Link>
-              <Link href={user ? "/discover" : "/register"} className={buttonClasses({ variant: "outline", size: "lg" })}>
+              <Link href={user ? "/discover" : "/register"} className={buttonClasses({ variant: "outline", size: "lg", className: "w-full sm:w-auto" })}>
                 {user ? "Khám phá ý tưởng" : "Đăng ký bằng mã lớp"}
               </Link>
             </div>
-            <dl className="mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-line pt-6">
+            <dl className="mt-8 grid max-w-md grid-cols-3 gap-3 border-t border-line pt-5 sm:mt-10 sm:gap-6 sm:pt-6">
               <div>
-                <dt className="text-xs uppercase tracking-wider text-muted">Học liệu số</dt>
-                <dd className="mt-1 font-display text-3xl font-semibold text-navy">{materialCount}+</dd>
+                <dt className="text-[11px] uppercase tracking-wider text-muted sm:text-xs">Học liệu số</dt>
+                <dd className="mt-1 font-display text-2xl font-semibold text-navy sm:text-3xl">{materialCount}+</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wider text-muted">Tác phẩm</dt>
-                <dd className="mt-1 font-display text-3xl font-semibold text-navy">{workCount}+</dd>
+                <dt className="text-[11px] uppercase tracking-wider text-muted sm:text-xs">Tác phẩm</dt>
+                <dd className="mt-1 font-display text-2xl font-semibold text-navy sm:text-3xl">{workCount}+</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wider text-muted">Tác giả lớp 8</dt>
-                <dd className="mt-1 font-display text-3xl font-semibold text-navy">{studentCount}+</dd>
+                <dt className="text-[11px] uppercase tracking-wider text-muted sm:text-xs">Tác giả lớp 8</dt>
+                <dd className="mt-1 font-display text-2xl font-semibold text-navy sm:text-3xl">{studentCount}+</dd>
               </div>
             </dl>
           </div>
 
           {/* Editorial Magazine Issue Card */}
           <div className="relative animate-fade-up">
-            <div className="relative overflow-hidden rounded-2xl border border-navy/10 bg-navy p-7 text-white shadow-[var(--shadow-lift)]">
+            <div className="relative overflow-hidden rounded-2xl border border-navy/10 bg-navy p-5 text-white shadow-[var(--shadow-lift)] sm:p-7">
               <div className="flex items-center justify-between border-b border-white/15 pb-4 text-xs uppercase tracking-[0.2em] text-white/60">
                 <span>Ấn phẩm học đường</span>
                 <span className="text-orange">Ngữ văn 8</span>

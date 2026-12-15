@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   Library,
   Menu,
+  MessageCircleMore,
   MessagesSquare,
   NotebookPen,
   PenTool,
@@ -35,7 +36,11 @@ import type { RoleKey } from "@/lib/constants";
 type NavItem = { href: string; label: string; icon: LucideIcon; badge?: number; exact?: boolean; num?: string };
 type NavGroup = { title: string; items: NavItem[] };
 
-function buildNav(role: RoleKey, counts: { pendingReviews: number; moderation: number; pendingPreps: number }, username: string): NavGroup[] {
+function buildNav(
+  role: RoleKey,
+  counts: { unreadChat: number; pendingReviews: number; moderation: number; pendingPreps: number },
+  username: string,
+): NavGroup[] {
   const groups: NavGroup[] = [
     {
       title: "Không gian của tôi",
@@ -46,6 +51,13 @@ function buildNav(role: RoleKey, counts: { pendingReviews: number; moderation: n
         { href: "/studio", label: "Xưởng sáng tác", icon: PenTool, num: "03" },
         { href: "/forum", label: "Diễn đàn đọc", icon: MessagesSquare, num: "04" },
         { href: "/prep", label: "Soạn bài đề cương", icon: FileSpreadsheet, num: "AI" },
+        {
+          href: "/chat",
+          label: "Thảo luận lớp học",
+          icon: MessageCircleMore,
+          num: counts.unreadChat > 0 ? undefined : "Lớp",
+          badge: counts.unreadChat,
+        },
       ],
     },
     {
@@ -87,10 +99,33 @@ function buildNav(role: RoleKey, counts: { pendingReviews: number; moderation: n
   return groups;
 }
 
-export function Sidebar({ role, username, counts }: { role: RoleKey; username: string; counts: { pendingReviews: number; moderation: number; pendingPreps: number } }) {
+export function Sidebar({
+  role,
+  username,
+  counts,
+}: {
+  role: RoleKey;
+  username: string;
+  counts: { unreadChat: number; pendingReviews: number; moderation: number; pendingPreps: number };
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const groups = buildNav(role, counts, username);
+  const [liveUnreadChat, setLiveUnreadChat] = useState(counts.unreadChat);
+
+  useEffect(() => {
+    setLiveUnreadChat(counts.unreadChat);
+  }, [counts.unreadChat]);
+
+  useEffect(() => {
+    const onUnreadChat = (e: Event) => {
+      const detail = (e as CustomEvent<{ count?: number }>).detail;
+      if (typeof detail?.count === "number") setLiveUnreadChat(detail.count);
+    };
+    window.addEventListener("litvibe:unread-chat", onUnreadChat);
+    return () => window.removeEventListener("litvibe:unread-chat", onUnreadChat);
+  }, []);
+
+  const groups = buildNav(role, { ...counts, unreadChat: liveUnreadChat }, username);
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
